@@ -1,0 +1,9 @@
+*.log
+.DS_Store
+.env*
+.vercel/
+.wrangler/
+dist/
+node_modules/
+verifs/captures/
+verifs/.debut
