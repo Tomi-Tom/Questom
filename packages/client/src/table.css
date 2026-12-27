@@ -1,0 +1,1257 @@
+/* La table : la feuille, les convives, l'addition et les mains. */
+
+.centre {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: grid;
+  place-items: center;
+}
+.feuille {
+  position: relative;
+  width: min(100cqw, 87.5cqh);
+  aspect-ratio: 7 / 8;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Le papier de nappe, gaufré, tenu par deux pinces. */
+.feuille-papier {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 38% 34%, #fff 0 24%, rgb(28 35 64 / 0.055) 46%, transparent 60%) 0 0 / 9px 9px,
+    linear-gradient(100deg, transparent 49.6%, rgb(28 35 64 / 0.05) 49.8% 50%, transparent 50.4%),
+    var(--papier);
+  box-shadow: 6px 8px 0 var(--ombre);
+}
+.feuille-papier::before,
+.feuille-papier::after {
+  content: '';
+  position: absolute;
+  top: -0.55rem;
+  width: 1.5rem;
+  height: 1.25rem;
+  background: linear-gradient(#f7f9fc 0 24%, #aeb8ca 24% 34%, #dfe5ee 34% 74%, #8f9bb0 74%);
+  border-radius: 3px 3px 5px 5px;
+  box-shadow: 2px 3px 0 var(--ombre);
+}
+.feuille-papier::before {
+  left: 16%;
+}
+.feuille-papier::after {
+  right: 16%;
+}
+.feuille canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.feuille-dessus {
+  mix-blend-mode: multiply;
+}
+.feuille-prise {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  z-index: 2;
+}
+.feuille-prise:not([data-peut]) {
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .feuille-prise[data-peut] {
+    cursor: none;
+  }
+}
+.pointe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.pointe .crayon {
+  position: absolute;
+  left: -1px;
+  top: -0.66rem;
+  width: 8.2rem;
+  transform-origin: 1px 0.66rem;
+  transform: rotate(40deg);
+}
+@media (pointer: coarse) {
+  .pointe.au-doigt .crayon {
+    transform: rotate(74deg);
+  }
+}
+.crayon-ombre {
+  fill: #9e6200;
+  opacity: 0.26;
+}
+.pointe-nom {
+  position: absolute;
+  left: 0.9rem;
+  top: -1.9rem;
+  white-space: nowrap;
+  background: var(--papier);
+  border: 2px solid var(--encre);
+  padding: 0 0.5rem 0.1rem;
+  font: 650 1rem/1.4 var(--main);
+}
+.pointe[data-cote='gauche'] .pointe-nom {
+  left: auto;
+  right: 0.9rem;
+}
+.feuille-legende {
+  position: absolute;
+  z-index: 1;
+  top: 0.7rem;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: var(--encre);
+  color: #fff;
+  padding: 0.1rem 0.8rem 0.2rem;
+  font: 600 1.05rem/1.5 var(--main);
+  pointer-events: none;
+}
+
+/* ─── La mise en place, sur téléphone ────────────────────────────────────
+
+   La feuille est juste sous la barre et garde la même taille du premier trait au bilan :
+   sa hauteur est calculée pour la phase la plus gourmande, le vote. S'il manque de la place
+   (petit écran, tablée nombreuse), c'est le bas de la page qui défile, jamais le dessin
+   qui rétrécit. */
+
+.table {
+  --barre: 5.6rem;
+  --par-rang: 2;
+  --rang: 3.6rem;
+  --mains: 6.1rem;
+  --feuille-min: 20rem;
+  --rangs: var(--par-deux);
+  --fh: min(calc((100vw - 1rem) / 0.875), max(var(--feuille-min), calc(var(--vue-h, 100dvh) - var(--barre) - var(--rangs) * var(--rang) - var(--mains) - 2.2rem)));
+  height: var(--vue-h, 100dvh);
+  overflow: hidden auto;
+  display: grid;
+  gap: 0.5rem;
+  padding: 0 max(0.5rem, env(safe-area-inset-right)) max(0.6rem, env(safe-area-inset-bottom)) max(0.5rem, env(safe-area-inset-left));
+  grid-template: auto auto var(--fh) minmax(min-content, 1fr) auto / auto minmax(0, 1fr);
+  grid-template-areas: 'barre barre' 'bandeau bandeau' 'centre centre' 'convives convives' 'addition mains';
+}
+.table[data-gens='beaucoup'] {
+  --par-rang: 3;
+  --rangs: var(--par-trois);
+  --rang: 3.75rem;
+}
+.table > .barre {
+  grid-area: barre;
+}
+.table > .bandeau {
+  grid-area: bandeau;
+  margin-inline: -0.5rem;
+}
+.table > .convives {
+  grid-area: convives;
+  align-content: center;
+  align-items: center;
+}
+.table > .centre {
+  grid-area: centre;
+}
+.table > .cote-addition {
+  grid-area: addition;
+}
+.table > .mains {
+  grid-area: mains;
+}
+.table[data-forme='poche'][data-phase='dessin'] {
+  overflow: hidden;
+}
+.table[data-phase='bilan'] {
+  grid-template: auto auto var(--fh) auto minmax(min-content, 1fr) auto / minmax(0, 1fr);
+  grid-template-areas: 'barre' 'bandeau' 'centre' 'addition' 'convives' 'mains';
+}
+.table[data-forme='poche'][data-phase='bilan'] > .mains,
+.table[data-forme='poche'][data-phase='depouillement'] > .mains,
+.table[data-forme='poche'][data-phase='vote'] > .mains {
+  position: sticky;
+  bottom: -0.6rem;
+}
+.table[data-phase='bilan'] > .mains {
+  margin: 0 -0.5rem -0.6rem;
+  padding: 0.6rem 0.5rem;
+  background: var(--papier);
+  box-shadow: 0 -5px 0 var(--ombre);
+}
+/* La ligne est tracée : deux gros boutons sous le pouce, rien d'autre. */
+.table[data-forme='poche'][data-leve] > .cote-addition {
+  display: none;
+}
+.table[data-forme='poche'][data-leve] > .mains {
+  grid-column: 1 / -1;
+}
+.cote-addition:empty {
+  display: none;
+}
+.table:has(> .cote-addition:empty) > .mains {
+  grid-column: 1 / -1;
+}
+
+.barre {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--papier);
+  margin-inline: -0.5rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0.45rem;
+  box-shadow: 0 5px 0 var(--ombre);
+  z-index: 6;
+  position: sticky;
+  top: 0;
+  min-height: var(--barre);
+}
+.rond {
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+}
+.barre .arcade-son-bouton {
+  background: none;
+  box-shadow: none;
+}
+.barre-fin {
+  display: flex;
+  align-items: center;
+}
+.barre-fin {
+  min-width: 2.75rem;
+}
+.consigne {
+  text-align: center;
+  min-height: 3.9rem;
+  display: grid;
+  align-content: center;
+}
+.consigne h1 {
+  font-size: 1.3rem;
+}
+.consigne:has(> .signe) {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  column-gap: 0.5rem;
+}
+.consigne > .signe {
+  grid-row: 1 / 3;
+  align-self: center;
+}
+.consigne p {
+  font-size: 1.125rem;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.consigne p:empty {
+  display: none;
+}
+.chrono {
+  min-width: 2.6rem;
+  text-align: center;
+  font: 800 1.9rem/1 var(--main);
+}
+.chrono[data-presse] {
+  color: #c3142f;
+}
+
+.petits:empty {
+  display: none;
+}
+.mains {
+  display: grid;
+  gap: 0.5rem;
+  align-content: center;
+  min-width: 0;
+  z-index: 3;
+}
+.deux {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+}
+.petits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.petits .bouton {
+  flex: 1 1 auto;
+}
+.etui {
+  justify-items: center;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.etui .crayon {
+  width: 100%;
+  max-width: 19rem;
+}
+.etui p {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* ─── L'addition ───────────────────────────────────────────────────────── */
+
+.addition {
+  position: relative;
+  z-index: 5;
+  width: 8.2rem;
+  filter: drop-shadow(4px 5px 0 var(--ombre));
+}
+.addition-prise,
+.addition-dedans,
+.mot-revele {
+  --z: 0.42rem;
+  background: conic-gradient(from 135deg at top, var(--souche) 90deg, #0000 0) bottom / calc(var(--z) * 2) var(--z) repeat-x, linear-gradient(var(--souche) 0 0) top / 100% calc(100% - var(--z) + 1px) no-repeat;
+}
+.addition-prise {
+  width: 100%;
+  min-height: 5.4rem;
+  padding: 0.5rem 0.5rem 0.8rem;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  border-top: 2px dashed #b06a7c;
+  touch-action: none;
+}
+.addition-prise .signe,
+.addition-pour {
+  display: none;
+}
+.addition-geste {
+  font-weight: 650;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+.addition-geste > span {
+  display: inline-block;
+}
+.addition-geste kbd {
+  margin-left: 0.5rem;
+}
+.addition-dedans {
+  position: absolute;
+  bottom: calc(100% - 0.4rem);
+  left: 0;
+  width: 17.5rem;
+  max-width: calc(100vw - 1.4rem);
+  min-height: 9.5rem;
+  padding: 0.7rem 1rem 1.2rem;
+  background: var(--souche);
+  display: grid;
+  align-content: center;
+  transform-origin: bottom;
+  animation: deplier 0.14s ease-out;
+}
+@keyframes deplier {
+  from {
+    transform: scaleY(0.1);
+  }
+}
+.addition-tete {
+  font-size: 1rem;
+  color: var(--encre-douce);
+  border-bottom: 1.5px solid #cf9aa5;
+  padding-bottom: 0.2rem;
+}
+.addition-mot {
+  --t: 2.1rem;
+  font: 750 2.1rem/1.1 var(--main);
+  font-size: min(var(--t), max(14px, calc(var(--large, 15.5rem) / (var(--l, 7) * 0.78))));
+  padding: 0.5rem 0;
+  overflow-wrap: anywhere;
+}
+.addition-mot[data-ampleur='moyen'] {
+  --t: 1.75rem;
+}
+.addition-mot[data-ampleur='long'] {
+  --t: 1.35rem;
+}
+.addition-note {
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.addition.grande {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 7%;
+  width: min(17.5rem, 88cqw);
+  translate: -50% 0;
+}
+.addition.grande .addition-dedans {
+  width: 100%;
+  min-height: 10.5rem;
+}
+.addition.grande .addition-mot {
+  --large: min(15.5rem, calc(88cqw - 2rem));
+}
+.addition.grande .addition-prise {
+  min-height: 9.2rem;
+}
+.addition.grande .addition-prise .signe {
+  display: block;
+  width: 3rem;
+  height: 3rem;
+}
+.addition.grande .addition-pour {
+  display: block;
+  font: 750 1.6rem/1.1 var(--main);
+}
+.addition.grande .addition-geste {
+  font-size: 1.15rem;
+}
+.addition.ouverte .addition-prise {
+  background: #fbd3d3;
+}
+
+.mot-revele {
+  text-align: center;
+  padding: 0.4rem 1rem 0.8rem;
+  filter: drop-shadow(4px 5px 0 var(--ombre));
+  justify-self: center;
+  max-width: 100%;
+}
+.table[data-phase='bilan'] > .cote-addition {
+  display: grid;
+}
+.mot-revele p {
+  font-size: 1rem;
+  line-height: 1.2;
+}
+.mot-revele strong {
+  --t: 1.9rem;
+  --large: calc(100vw - 13rem);
+  display: block;
+  font: 800 1.9rem/1.08 var(--main);
+  font-size: min(var(--t), max(14px, calc(var(--large) / (var(--l) * 0.78))));
+  overflow-wrap: anywhere;
+}
+.mot-revele strong[data-ampleur='moyen'] {
+  --t: 1.45rem;
+}
+.mot-revele strong[data-ampleur='long'] {
+  --t: 1.15rem;
+}
+
+.tentative {
+  position: absolute;
+  z-index: 4;
+  inset: auto 4% 50%;
+  translate: 0 50%;
+  background: #fff;
+  padding: 1rem 1rem 1.1rem;
+  display: grid;
+  gap: 0.7rem;
+  box-shadow: 6px 8px 0 var(--ombre);
+}
+.tentative label {
+  font: 700 1.3rem/1 var(--main);
+}
+
+/* ─── Les convives ─────────────────────────────────────────────────────── */
+
+.convives {
+  display: flex;
+  justify-content: center;
+}
+.convive {
+  position: relative;
+  min-width: 0;
+}
+.place {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  text-align: left;
+}
+.couverts {
+  display: none;
+}
+.assiette {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--assiette);
+  height: var(--assiette);
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 57%, #d9dee8 59% 60.5%, #fff 62% 91%, var(--cire) 92.5% 97.5%, #fff 99%);
+  box-shadow: 0.06em 0.09em 0 0.02em var(--ombre);
+}
+.assiette .signe {
+  width: 66%;
+  height: 66%;
+}
+.assiette .tache {
+  position: absolute;
+  inset: -16% -22% -14% -14%;
+  width: 136%;
+  height: 130%;
+  mix-blend-mode: multiply;
+  animation: renverser 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes renverser {
+  from {
+    transform: scale(0.1) rotate(-30deg);
+  }
+}
+.cercle {
+  position: absolute;
+  inset: -17%;
+  width: 134%;
+  height: 134%;
+  fill: none;
+  stroke: var(--cire);
+  stroke-width: 5.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  animation: cercler 0.45s ease-out;
+}
+@keyframes cercler {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+.convive .nom {
+  font: 650 1.1rem/1.1 var(--main);
+  max-width: 100%;
+}
+.convive .nom > span {
+  overflow-wrap: anywhere;
+}
+.convive .nom small {
+  display: block;
+  font: 550 1rem/1.15 var(--lettre);
+}
+.convive.absent .assiette {
+  opacity: 0.45;
+}
+.voix {
+  display: flex;
+  align-items: center;
+}
+.voix b {
+  margin-left: 0.15rem;
+  background: var(--encre);
+  color: #fff;
+  font: 700 1rem/1 var(--main);
+  padding: 0.12rem 0.4rem 0.2rem;
+}
+.saliere {
+  width: 1.6rem;
+  filter: drop-shadow(2px 3px 0 var(--ombre));
+  animation: saliere 0.2s ease-out;
+}
+@keyframes saliere {
+  from {
+    transform: translateY(-0.9rem);
+  }
+}
+.points {
+  font: 700 1.15rem/1 var(--main);
+  display: flex;
+  gap: 0.35rem;
+  align-items: baseline;
+}
+.points b {
+  background: var(--encre);
+  color: #fff;
+  padding: 0.12rem 0.4rem 0.2rem;
+}
+
+/* En rangée : pendant qu'on dessine, sur téléphone. */
+.convives.rangee {
+  --assiette: 2.1rem;
+  gap: 0.2rem;
+  padding: 0.35rem 0 0.1rem;
+}
+.convives.rangee .convive {
+  flex: 1 1 0;
+  max-width: 6rem;
+}
+.convives.rangee .nom {
+  font-size: 1rem;
+  text-align: center;
+  margin-top: 0.3rem;
+}
+.convives.rangee .nom small,
+.convives.rangee .points,
+.convives.rangee[data-serre] .nom {
+  display: none;
+}
+.convives.rangee .convive.fait:not(.tour) .assiette {
+  filter: saturate(0.25);
+  opacity: 0.6;
+}
+.convives.rangee[data-serre] {
+  --assiette: 2.1rem;
+  display: grid;
+  grid-template-columns: repeat(var(--file), minmax(0, 1fr));
+  gap: 0.6rem 0.1rem;
+}
+.convives.rangee[data-serre] .convive {
+  max-width: none;
+}
+.recompte {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+.convives.rangee .place:is(button) {
+  min-height: 2.75rem;
+  align-content: center;
+}
+
+/* Un grand téléphone a la place de vraies assiettes. */
+@media (min-height: 760px) {
+  .convives.rangee {
+    --assiette: 3.2rem;
+    padding: 0.8rem 0 0.2rem;
+  }
+  .convives.rangee .nom {
+    font-size: 1.05rem;
+  }
+  .convives.rangee[data-serre] {
+    --assiette: min(2.9rem, 12vw);
+  }
+  .convives.rangee[data-serre] .nom {
+    display: block;
+    font-size: 0.9rem;
+    line-height: 1;
+  }
+}
+
+/* En grille : quand on choisit quelqu'un, et au bilan. L'assiette d'un côté ; de l'autre le
+   prénom, et sous lui la place des salières ou des points, toujours réservée. */
+.convives.grille {
+  --assiette: 2.6rem;
+  display: grid;
+  grid-template-columns: repeat(var(--par-rang), minmax(0, 1fr));
+  gap: 0.4rem;
+}
+.convives.grille .place {
+  grid-template: 1.35rem 1.45rem / auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 0 0.5rem;
+  min-height: calc(var(--rang) - 0.4rem);
+  padding: 0.15rem 0.4rem;
+  background: rgb(253 253 251 / 0.94);
+}
+.convives.grille button.place {
+  box-shadow: 2px 3px 0 var(--ombre);
+}
+.convives.grille .assiette {
+  grid-row: 1 / 3;
+}
+.convives.grille .nom {
+  grid-area: 1 / 2 / 3 / 3;
+  width: 100%;
+  container-type: inline-size;
+}
+/* Un prénom ne se coupe jamais : il rapetisse un peu s'il est long. */
+.convives.grille .nom > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: clamp(14px, calc(100cqw / (var(--l) * 0.54)), 1.1rem);
+  line-height: 1.25;
+}
+.convives.grille .nom small {
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.convives.grille .place:has(.voix, .points) .nom {
+  grid-area: 1 / 2;
+}
+.convives.grille .place:has(.points) .nom small {
+  display: none;
+}
+.convives.grille .voix,
+.convives.grille .points {
+  grid-area: 2 / 2;
+}
+.table[data-phase='vote'] .convives.grille .points {
+  display: none;
+}
+.convives.grille .points b {
+  font-size: 1rem;
+}
+.convives.grille .saliere {
+  width: 0.95rem;
+  filter: none;
+}
+.convives.grille[data-serre] {
+  --assiette: 2.3rem;
+}
+/* À trois ou quatre de front : l'assiette et ses salières en haut, le prénom sur toute la largeur. */
+.trois .convives.grille,
+.trois .convives.grille[data-serre] {
+  --assiette: 1.8rem;
+  gap: 0.3rem;
+}
+.trois .convives.grille .place {
+  min-height: 3.2rem;
+  grid-template: 1.85rem 1.25rem / auto minmax(0, 1fr);
+  column-gap: 0.4rem;
+  padding: 0.1rem 0.25rem;
+}
+.trois .convives.grille .assiette {
+  grid-row: 1;
+}
+.trois .convives.grille .nom,
+.trois .convives.grille .place:has(.voix, .points) .nom {
+  grid-area: 2 / 1 / 3 / 3;
+}
+.trois .convives.grille .nom > span {
+  letter-spacing: -0.03em;
+}
+.trois .convives.grille .nom small {
+  display: none;
+}
+.trois .convives.grille .voix,
+.trois .convives.grille .points {
+  grid-area: 1 / 2;
+}
+
+/* Le bilan : le mot et ce qu'on emporte sur une ligne, puis tout le monde. */
+.table:not([data-forme='table'])[data-phase='bilan'] {
+  --par-rang: 3;
+}
+.table:not([data-forme='table'])[data-phase='bilan'] > .cote-addition {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+/* Ce que les traîtres ont proposé : toute la largeur, une ligne le plus souvent. */
+.table:not([data-forme='table']) .essai {
+  grid-column: 1 / -1;
+  background: var(--papier);
+  padding: 0.05rem 0.6rem 0.15rem;
+  font-size: 1rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.souvenirs {
+  display: grid;
+  gap: 0.35rem;
+}
+.souvenirs .bouton-corps {
+  padding: 0.2rem 0.7rem;
+  min-height: 2.75rem;
+}
+.convive.choisi .place {
+  outline: 3px solid var(--encre);
+  outline-offset: -1px;
+}
+.convive.hors .place {
+  opacity: 0.72;
+}
+
+/* ─── Petit téléphone debout : la feuille d'abord ──────────────────────── */
+
+@media (max-height: 700px) and (orientation: portrait) {
+  .table {
+    --barre: 5.1rem;
+    --par-rang: 3;
+    --rangs: max(2, var(--par-trois));
+    --rang: 3.55rem;
+    --mains: 4.5rem;
+    --feuille-min: 16.5rem;
+  }
+  .table[data-gens='beaucoup'] {
+    --rang: 3.55rem;
+  }
+  .consigne {
+    min-height: 3.3rem;
+  }
+  .consigne h1 {
+    font-size: 1.2rem;
+    line-height: 1.04;
+  }
+  .consigne p {
+    font-size: 1rem;
+  }
+  .convives.rangee .nom {
+    display: none;
+  }
+  .addition:not(.grande) {
+    width: 7rem;
+  }
+  .addition:not(.grande) .addition-prise {
+    min-height: 4.1rem;
+    padding-top: 0.3rem;
+  }
+  .addition:not(.grande) .addition-geste {
+    font-size: 1rem;
+  }
+  .etui p {
+    line-height: 1.15;
+  }
+  /* L'addition ouverte tient entre la barre et son talon : le mot n'est jamais coupé en haut. */
+  .addition.grande {
+    bottom: 3%;
+  }
+  .addition.grande .addition-prise {
+    min-height: 5rem;
+  }
+  .addition.grande .addition-prise .signe,
+  .addition-tete {
+    display: none;
+  }
+  .addition.grande .addition-dedans {
+    min-height: 8rem;
+    padding-block: 0.4rem 0.9rem;
+  }
+  .addition-mot {
+    --t: 1.8rem;
+    padding: 0.2rem 0 0.3rem;
+  }
+  .table[data-forme='poche'] .essai {
+    grid-area: essai;
+  }
+  /* Au bilan : le mot sur une ligne, les points, et les souvenirs plus bas. */
+  .table[data-forme='poche'][data-phase='bilan'] {
+    grid-template: auto auto var(--fh) auto auto minmax(min-content, 1fr) auto auto / minmax(0, 1fr);
+    grid-template-areas: 'barre' 'bandeau' 'centre' 'addition' 'essai' 'convives' 'souvenirs' 'mains';
+  }
+  .table[data-forme='poche'][data-phase='bilan'] > .cote-addition {
+    display: contents;
+  }
+  .table[data-forme='poche'] .mot-revele {
+    grid-area: addition;
+    padding: 0.2rem 0.9rem 0.6rem;
+  }
+  .table[data-forme='poche'] .souvenirs {
+    grid-area: souvenirs;
+    grid-template-columns: 1fr 1fr;
+  }
+  .mot-revele :is(p:first-child, strong) {
+    display: inline;
+  }
+  .mot-revele p:first-child {
+    margin-right: 0.5rem;
+  }
+}
+@media (max-width: 340px) {
+  .trois .convives.grille .place {
+    padding-inline: 0.12rem;
+  }
+  .trois .convives.grille .nom > span {
+    letter-spacing: -0.05em;
+  }
+}
+/* Une tablette debout a de la hauteur : au bilan, tout tient sous la feuille sans défiler. */
+@media (min-height: 1000px) and (orientation: portrait) {
+  .table {
+    --mains: 9.5rem;
+  }
+}
+@media (max-width: 380px) {
+  .barre-fin:empty {
+    min-width: 0;
+  }
+  .tentative {
+    inset-inline: 1%;
+    padding-inline: 0.8rem;
+  }
+  .tentative .bouton .bouton-texte {
+    white-space: nowrap;
+  }
+  .tentative .deux .bouton .bouton-corps {
+    padding-inline: 0.5rem;
+  }
+  .tentative .deux .bouton.crayon .bouton-corps {
+    padding-inline: 1.2rem 1.7rem;
+  }
+  .deux .bouton-corps,
+  .table .petits .bouton-corps {
+    padding-inline: 0.7rem;
+  }
+  .deux .bouton.crayon .bouton-corps {
+    padding-inline: 1.7rem 2rem;
+  }
+}
+
+/* ─── Téléphone couché : la feuille à gauche, tout le reste à droite ───── */
+
+.table[data-forme='couche'] {
+  --par-rang: 3;
+  --rang: 3.55rem;
+  overflow: hidden;
+  grid-template: auto auto minmax(0, 1fr) auto / calc((var(--vue-h, 100dvh) - 1.2rem) * 0.875) auto minmax(0, 1fr);
+  grid-template-areas: 'centre barre barre' 'centre bandeau bandeau' 'centre convives convives' 'centre addition mains';
+  gap: 0.4rem 1rem;
+}
+.table[data-forme='couche'] > .centre {
+  margin-block: 0.7rem 0;
+}
+.table[data-forme='couche'] .consigne {
+  min-height: 3rem;
+}
+.table[data-forme='couche'] > .convives {
+  align-self: center;
+  align-content: start;
+  overflow: auto;
+  max-height: 100%;
+}
+.table[data-forme='couche'][data-phase='bilan'] {
+  grid-template: auto auto auto minmax(0, 1fr) auto / calc((var(--vue-h, 100dvh) - 1.2rem) * 0.875) minmax(0, 1fr);
+  grid-template-areas: 'centre barre' 'centre bandeau' 'centre addition' 'centre convives' 'centre mains';
+}
+.table[data-forme='couche'][data-gens='beaucoup'],
+.table[data-forme='couche'][data-phase='bilan'] {
+  --par-rang: 4;
+}
+/* Le mot et « Le mot » sur la même ligne : les douze convives tiennent dessous. */
+.table[data-forme='couche'] .mot-revele {
+  padding: 0.25rem 0.9rem 0.65rem;
+}
+.table[data-forme='couche'] .mot-revele :is(p:first-child, strong) {
+  display: inline;
+}
+.table[data-forme='couche'][data-phase='bilan'] {
+  row-gap: 0.3rem;
+}
+.table[data-forme='couche'][data-phase='bilan'] > .cote-addition {
+  row-gap: 0.25rem;
+}
+.table[data-forme='couche'][data-phase='bilan'] .convives.grille .place {
+  min-height: 2.95rem;
+  grid-template-rows: 1.75rem 1.2rem;
+  padding-block: 0;
+}
+.table[data-forme='couche'] .mot-revele strong {
+  font-size: min(var(--t), max(14px, calc(9.2rem / (var(--n) * 0.72))));
+}
+.table[data-forme='couche'] .mot-revele p:first-child {
+  margin-right: 0.5rem;
+}
+.table[data-forme='couche'] .souvenirs {
+  grid-auto-flow: column;
+}
+.table[data-forme='couche'] .barre {
+  min-height: 0;
+  margin-inline: 0 -0.5rem;
+}
+.table[data-forme='couche']:has(> .cote-addition:empty) > .mains {
+  grid-column: 2 / -1;
+}
+
+/* ─── La grande table ──────────────────────────────────────────────────── */
+
+.table[data-forme='table'] {
+  --haut: 6.5rem;
+  --fh: min(calc(var(--vue-h, 100dvh) - var(--haut) - 2.2rem), calc(46vw / 0.875));
+  --fl: calc(var(--fh) * 0.875);
+  --cote: calc((100vw - var(--fl)) / 2);
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+}
+.table[data-forme='table'] > .centre {
+  position: absolute;
+  left: var(--cote);
+  top: calc(var(--haut) + (var(--vue-h, 100dvh) - var(--haut) - 1.3rem - var(--fh)) / 2);
+  width: var(--fl);
+  height: var(--fh);
+}
+.table[data-forme='table'] > .barre {
+  position: absolute;
+  inset: 0 0 auto;
+  margin: 0;
+  height: var(--haut);
+  padding: 0.2rem 1.2rem 0.7rem;
+  background: none;
+  box-shadow: none;
+}
+.table[data-forme='table'] .rond,
+.table[data-forme='table'] .arcade-son-bouton {
+  background: var(--papier);
+  box-shadow: 3px 4px 0 var(--ombre);
+}
+.table[data-forme='table'] .consigne {
+  justify-self: center;
+  background: var(--papier);
+  box-shadow: 4px 5px 0 var(--ombre);
+  padding: 0.35rem 1.8rem 0.5rem;
+  min-width: min(var(--fl), 100%);
+}
+.table[data-forme='table'] .consigne h1 {
+  font-size: 2rem;
+}
+.table[data-forme='table'] .consigne > .signe {
+  width: 3rem;
+  height: 3rem;
+}
+.table[data-forme='table'] .barre-fin {
+  gap: 1rem;
+}
+.table[data-forme='table'] .chrono {
+  font-size: 3rem;
+}
+.table[data-forme='table'] > .bandeau {
+  position: absolute;
+  z-index: 6;
+  inset: auto 0 0;
+  margin: 0;
+}
+.table[data-forme='table'] > .convives {
+  --assiette: clamp(4.6rem, 12.5vh, 8rem);
+  display: block;
+  padding: 0;
+  position: static;
+}
+.table[data-forme='table'] > .convives[data-n='3'],
+.table[data-forme='table'] > .convives[data-n='4'] {
+  --assiette: clamp(5.4rem, 15.5vh, 10rem);
+}
+.table[data-forme='table'] > .convives[data-n='9'],
+.table[data-forme='table'] > .convives[data-n='10'],
+.table[data-forme='table'] > .convives[data-n='11'],
+.table[data-forme='table'] > .convives[data-n='12'] {
+  --assiette: clamp(3.9rem, 9.4vh, 7rem);
+}
+.table[data-forme='table'] .convive {
+  position: absolute;
+  width: 11rem;
+  max-width: calc(var(--cote) * 0.5);
+  left: calc(var(--x) * var(--cote));
+  top: calc(var(--haut) + var(--y) * (var(--vue-h, 100dvh) - var(--haut) - 12.5rem));
+  transform: translate(-50%, -50%);
+  display: block;
+}
+.table[data-forme='table'] .convive.d {
+  left: calc(100vw - var(--cote) + var(--x) * var(--cote));
+}
+.table[data-forme='table'] .convive .place {
+  display: grid;
+  grid-template-columns: none;
+  justify-items: center;
+  gap: 0.35rem;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  outline: 0;
+  border-radius: 1rem;
+}
+.table[data-forme='table'] .couverts {
+  display: block;
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--assiette) * -0.02);
+  left: 50%;
+  height: calc(var(--assiette) * 1.06);
+  transform: translateX(-50%);
+}
+.table[data-forme='table'] .convives[data-n='9'] .couverts,
+.table[data-forme='table'] .convives[data-n='10'] .couverts,
+.table[data-forme='table'] .convives[data-n='11'] .couverts,
+.table[data-forme='table'] .convives[data-n='12'] .couverts {
+  display: none;
+}
+/* Le prénom sur un petit carton, devant l'assiette. */
+.table[data-forme='table'] .convive .nom {
+  display: block;
+  font-size: 1.3rem;
+  text-align: center;
+  margin: 0;
+  background: var(--papier);
+  padding: 0.12rem 0.8rem 0.25rem;
+  box-shadow: 2px 3px 0 var(--ombre);
+}
+.table[data-forme='table'] .convive .nom small {
+  font-size: 1.125rem;
+}
+.table[data-forme='table'] .convive .voix b {
+  font-size: 1.6rem;
+  margin-left: -0.3rem;
+}
+.table[data-forme='table'] .convive.fait:not(.tour) .assiette {
+  filter: none;
+  opacity: 1;
+}
+.table[data-forme='table'] .convive .points {
+  display: flex;
+  position: absolute;
+  left: calc(50% + var(--assiette) * 0.34);
+  top: -0.3rem;
+  background: var(--papier);
+  padding: 0.15rem 0.45rem 0.25rem;
+  font-size: 1.35rem;
+  box-shadow: 2px 3px 0 var(--ombre);
+}
+.table[data-forme='table'] .convive .voix {
+  position: absolute;
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  top: calc(var(--assiette) * 0.42);
+  transform: translateX(-50%);
+}
+.table[data-forme='table'] .convive.g .points {
+  left: auto;
+  right: calc(50% + var(--assiette) * 0.34);
+}
+.table[data-forme='table'] .saliere {
+  width: calc(var(--assiette) * 0.36);
+}
+.table[data-forme='table'] .convive .voix .saliere + .saliere {
+  margin-left: calc(var(--assiette) * -0.14);
+}
+.table[data-forme='table'] .convive.choisi .nom {
+  background: var(--encre);
+  color: #fff;
+}
+.table[data-forme='table'] .convive button.place:focus-visible {
+  outline: 3px solid var(--encre);
+  outline-offset: 5px;
+}
+@media (hover: hover) {
+  .table[data-forme='table'] button.place:hover .assiette {
+    transform: scale(1.05);
+  }
+  .table[data-forme='table'] button.place:hover .nom {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+}
+.table[data-forme='table'] .assiette {
+  transition: transform 0.12s;
+}
+
+.table[data-forme='table'] > .cote-addition,
+.table[data-forme='table'] > .mains {
+  position: absolute;
+  bottom: 1.6rem;
+  width: min(calc(var(--cote) - 3.2rem), 23rem);
+}
+.table[data-forme='table'] > .cote-addition {
+  left: calc(var(--cote) / 2);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+}
+.table[data-forme='table'] > .cote-addition:empty {
+  display: none;
+}
+.table[data-forme='table'] > .mains {
+  right: calc(var(--cote) / 2);
+  transform: translateX(50%);
+  gap: 0.7rem;
+}
+.table[data-forme='table'] .addition:not(.grande) {
+  width: 16rem;
+  max-width: 100%;
+}
+.table[data-forme='table'] .addition:not(.grande) .addition-prise {
+  min-height: 6.6rem;
+}
+.table[data-forme='table'] .addition:not(.grande) .addition-pour {
+  display: block;
+  font: 700 1.4rem/1.1 var(--main);
+}
+.table[data-forme='table'] .addition-dedans {
+  width: 19rem;
+  max-width: none;
+  left: 50%;
+  translate: -50% 0;
+  min-height: 11rem;
+}
+.table[data-forme='table'] .addition-mot {
+  --large: 17rem;
+  --t: 2.6rem;
+}
+.table[data-forme='table'] .addition-mot[data-ampleur='moyen'] {
+  --t: 2rem;
+}
+.table[data-forme='table'] .addition-mot[data-ampleur='long'] {
+  --t: 1.5rem;
+}
+.table[data-forme='table'] .addition-note {
+  font-size: 1.125rem;
+}
+.table[data-forme='table'] .addition.grande {
+  width: 22rem;
+  bottom: 12%;
+}
+.table[data-forme='table'] .addition.grande .addition-dedans {
+  width: 100%;
+  min-height: 14rem;
+}
+.table[data-forme='table'] .addition.grande .addition-prise {
+  min-height: 12rem;
+}
+.table[data-forme='table'] .etui {
+  justify-items: center;
+}
+.table[data-forme='table'] .etui p {
+  background: var(--papier);
+  padding: 0.35rem 0.9rem 0.45rem;
+  font-size: 1.125rem;
+  text-align: center;
+  box-shadow: 2px 3px 0 var(--ombre);
+}
+.table[data-forme='table'] .mot-revele {
+  padding: 0.5rem 1.4rem 1.05rem;
+}
+.table[data-forme='table'] .mot-revele strong {
+  --large: calc(min(var(--cote) - 3.2rem, 23rem) - 4rem);
+  --t: 2.9rem;
+}
+.table[data-forme='table'] .mot-revele strong[data-ampleur='moyen'] {
+  --t: 2.1rem;
+}
+.table[data-forme='table'] .mot-revele strong[data-ampleur='long'] {
+  --t: 1.6rem;
+}
+.table[data-forme='table'] .tentative {
+  inset-inline: 12%;
+  padding: 1.6rem 1.8rem 1.7rem;
+}
+.table[data-forme='table'] .tentative input {
+  font-size: 1.9rem;
+}
+
+.table[data-forme='table'] .convive .nom {
+  position: relative;
+  z-index: 1;
+}
+.table[data-forme='table'] .convives .points b {
+  position: static;
+}
+.table[data-forme='table'][data-phase='bilan'] > .mains {
+  position: absolute;
+  bottom: 1.6rem;
+  margin: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
