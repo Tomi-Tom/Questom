@@ -2,66 +2,71 @@
  * Les règles de Questom, sans réseau ni horloge : `jouer(partie, joueur, action)` rend une
  * nouvelle partie, ou lève une `ErreurQuestom` avec un message prêt à afficher.
  *
- * Le déroulé : `distribution` (chacun lit son addition), `dessin` (une ligne chacun son tour),
- * `vote`, parfois `chance` (le traître démasqué tente le mot), `bilan`, et `fin`.
+ * Le déroulé : `reponse` (chacun remplit son formulaire), `lecture` (toutes les réponses, puis
+ * la question commune), `vote`, parfois `chance` (l'imposteur démasqué retrouve la question de
+ * la table), `bilan`, et `fin`.
  *
- * Tout ce qui part vers un joueur passe par `vuePour` : c'est le seul filtre des secrets.
+ * L'imposteur ne sait pas qu'il l'est. Tout ce qui part vers un joueur passe par `vuePour` :
+ * c'est le seul filtre des secrets, et il ne dit jamais à personne « c'est toi » avant le bilan.
  */
 import { Hasard } from './rng.js';
-import { NOM_MAX, TENTATIVE_MAX, cleNom, memeMot, nettoyer } from './texte.js';
-import { relireTrait, type Encre } from './trait.js';
+import { NOM_MAX, REPONSE_MAX, TENTATIVE_MAX, cleNom, memeQuestion, nettoyer } from './texte.js';
 
 // Partout où le moteur tourne (navigateur, Node, Cloudflare), sans demander les types du DOM.
 declare function structuredClone<T>(valeur: T): T;
 
 export const JOUEURS_MIN = 3;
 export const JOUEURS_MAX = 12;
+export const NOMBRE_MAX = 9_999_999;
+export const NOTE_MAX = 10;
 
-export type Niveau = 1 | 2 | 3;
-export type Phase = 'distribution' | 'dessin' | 'vote' | 'chance' | 'bilan' | 'fin';
+export type Forme = 'texte' | 'nombre' | 'personne' | 'note';
+export type Phase = 'reponse' | 'lecture' | 'vote' | 'chance' | 'bilan' | 'fin';
+
+/** Une paire tirée. `modele` porte les deux versions : « Un bruit qui [t'agace|t'endort] ». */
+export interface Question {
+  cle: string;
+  modele: string;
+  forme: Forme;
+  unite: string;
+  /** La version que reçoit la table ; l'imposteur reçoit l'autre. */
+  cote: 0 | 1;
+}
 
 export interface Options {
-  /** Lignes de chacun avant le vote, de 1 à 5. */
-  lignes: number;
   imposteurs: number | 'surprise';
-  /** Secondes par ligne ; 0 : sans limite. */
-  temps: 0 | 15 | 30 | 60;
-  encre: Encre;
-  /** Le traître connaît le thème du mot. */
-  theme: boolean;
-  /** Le traître peut tracer la toute première ligne. */
-  imposteurCommence: boolean;
-  /** À plusieurs, les traîtres se connaissent. */
-  complices: boolean;
-  /** Démasqué, le traître tente de deviner le mot. */
+  /** Avec « surprise » : il peut n'y avoir personne. */
+  zero: boolean;
+  /** Secondes pour répondre, et pour discuter ; 0 : sans limite. */
+  tempsReponse: 0 | 30 | 60 | 90;
+  tempsDebat: 0 | 60 | 120 | 180 | 300;
+  source: 'melange' | 'ecrites' | 'reserve';
+  /** Familles des questions écrites ; vide : toutes sauf les piquantes. */
+  familles: string[];
+  /** Thèmes de la réserve ; vide : ceux du quotidien. */
+  themes: string[];
+  /** `avant` : la question commune est montrée avant de discuter. `apres` : seulement après le vote. */
+  commune: 'avant' | 'apres';
+  /** En aveugle, l'imposteur démasqué tente de retrouver la question de la table. */
   derniereChance: boolean;
   vote: 'secret' | 'ouvert';
-  /** Si un traître court toujours après le vote. */
-  apresVote: 'fin' | 'tour';
   egalite: 'revote' | 'personne';
-  ordre: 'fixe' | 'tire';
-  niveaux: Niveau[];
-  /** Thèmes cochés ; vide : ceux du quotidien. */
-  themes: string[];
   /** Nombre de manches ; 0 : tant qu'on veut. */
   manches: number;
 }
 
 export const OPTIONS_DEPART: Options = {
-  lignes: 2,
   imposteurs: 1,
-  temps: 0,
-  encre: 'libre',
-  theme: false,
-  imposteurCommence: false,
-  complices: false,
+  zero: false,
+  tempsReponse: 0,
+  tempsDebat: 0,
+  source: 'melange',
+  familles: [],
+  themes: [],
+  commune: 'avant',
   derniereChance: true,
   vote: 'secret',
-  apresVote: 'fin',
   egalite: 'revote',
-  ordre: 'fixe',
-  niveaux: [1],
-  themes: [],
   manches: 3,
 };
 export const MANCHES_POSSIBLES = [1, 3, 5, 8, 0] as const;
@@ -75,26 +80,22 @@ export interface Joueur {
   /** A quitté la table. */
   parti: boolean;
 }
-export interface Trait {
+/** Un texte, un nombre, un numéro de joueur… ou rien, si le temps a manqué. */
+export type Valeur = string | number | null;
+export interface Reponse {
   joueur: number;
-  /** Le tour de lignes, à partir de 1. */
-  tour: number;
-  points: number[];
-}
-export interface MotTire {
-  mot: string;
-  theme: string;
+  valeur: Valeur;
 }
 export interface Scrutin {
-  /** Qui a désigné qui. */
+  /** Qui a tamponné qui. */
   votes: { de: number; pour: number[] }[];
-  /** Les désignés de ce scrutin, dans l'ordre des voix. */
+  /** Les accusés de ce scrutin, dans l'ordre des voix. */
   accuses: number[];
-  /** Parmi eux, les vrais traîtres. */
+  /** Parmi eux, ceux qui avaient l'autre question. */
   coupables: number[];
   /** Ceux que l'égalité a sauvés, ou renvoyés à un second vote. */
   egalite: number[];
-  suite: 'revote' | 'tour' | 'chance' | 'bilan';
+  suite: 'revote' | 'chance' | 'bilan';
 }
 export interface Chance {
   joueur: number;
@@ -102,29 +103,27 @@ export interface Chance {
   juste: boolean;
 }
 export interface Bilan {
-  mot: string;
-  theme: string;
+  modele: string;
+  cote: 0 | 1;
   imposteurs: number[];
-  /** `table` : tous démasqués, aucun n'a trouvé le mot. */
-  gagnant: 'table' | 'traitres' | 'personne';
+  /** `table` : tous démasqués (ou personne d'accusé quand il n'y en avait pas). */
+  gagnant: 'table' | 'imposteurs' | 'personne';
   points: { joueur: number; gain: number }[];
 }
 export interface Manche {
   numero: number;
-  secret: MotTire;
+  question: Question;
   imposteurs: number[];
   participants: number[];
-  lu: number[];
-  ordre: number[];
-  tour: number;
-  rang: number;
-  toursPrevus: number;
-  traits: Trait[];
+  reponses: Reponse[];
+  /** La question commune est sur la table. */
+  montree: boolean;
   scrutins: Scrutin[];
   bulletins: { de: number; pour: number[] }[];
   candidats: number[];
+  /** Combien chacun doit en tamponner ; 0 : autant qu'il veut (nombre surprise). */
   aDesigner: number;
-  /** Désignés avant un revote, déjà acquis. */
+  /** Accusés avant un revote, déjà acquis. */
   acquis: number[];
   revote: boolean;
   demasques: number[];
@@ -137,18 +136,21 @@ export interface Partie {
   options: Options;
   phase: Phase;
   manche: Manche;
-  /** Les mots déjà sortis ce soir. */
+  /** Les questions déjà sorties ce soir. */
   sortis: string[];
   rng: number;
 }
 
 export type Action =
-  | { t: 'lu' }
-  | { t: 'poser'; points: number[] }
+  | { t: 'repondre'; valeur: string | number }
+  /** Pose la question commune sur la table. */
+  | { t: 'montrer' }
+  /** Fin de la discussion : on vote. */
+  | { t: 'scruter' }
   | { t: 'voter'; pour: number[] }
   | { t: 'deviner'; texte: string }
   | { t: 'renoncer' }
-  /** La table accepte la réponse d'un traître que le jeu a refusée. */
+  /** La table accepte la tentative d'un imposteur que le jeu a refusée. */
   | { t: 'accorder'; joueur: number };
 
 /** Une faute que le joueur peut lire. */
@@ -157,48 +159,64 @@ const refuser = (message: string): never => {
   throw new ErreurQuestom(message);
 };
 
-/** Le plus de traîtres qu'une table supporte : toujours strictement moins que les innocents. */
+/** Le plus d'imposteurs qu'une table supporte : toujours strictement moins que les autres. */
 export const imposteursMax = (joueurs: number): number => Math.max(1, Math.ceil(joueurs / 2) - 1);
+
+// ─── Le modèle d'une question ───
+
+export interface Morceau {
+  texte: string;
+  /** L'autre version, quand ce bout de phrase change. */
+  autre: string | null;
+}
+/** Découpe un modèle, lu du côté `cote` : les bouts qui changent portent aussi l'autre version. */
+export function morceaux(modele: string, cote: 0 | 1 = 0): Morceau[] {
+  return modele
+    .split(/(\[[^\]]*\])/)
+    .filter(Boolean)
+    .map((m) => {
+      if (m[0] !== '[') return { texte: m, autre: null };
+      const v = m.slice(1, -1).split('|');
+      return { texte: v[cote]!, autre: v[1 - cote]! };
+    });
+}
+export const lireModele = (modele: string, cote: 0 | 1): string =>
+  morceaux(modele, cote)
+    .map((m) => m.texte)
+    .join('');
 
 const dans = <T>(liste: readonly T[], v: unknown, defaut: T): T => (liste.includes(v as T) ? (v as T) : defaut);
 const oui = (v: unknown, defaut: boolean): boolean => (typeof v === 'boolean' ? v : defaut);
+const ids = (v: unknown, permis: (id: string) => boolean, max: number): string[] =>
+  Array.isArray(v) ? [...new Set(v.filter((t): t is string => typeof t === 'string' && t.length < 60 && permis(t)))].slice(0, max) : [];
 
 /** Relit des réglages venus du stockage ou du réseau : tout ce qui est étrange reprend sa valeur de départ. */
-export function relireOptions(brut: unknown, estTheme: (id: string) => boolean = () => true): Options {
+export function relireOptions(brut: unknown, estTheme: (id: string) => boolean = () => true, estFamille: (id: string) => boolean = () => true): Options {
   const o = (typeof brut === 'object' && brut !== null ? brut : {}) as Record<string, unknown>;
   const d = OPTIONS_DEPART;
-  const niveaux = Array.isArray(o.niveaux) ? ([1, 2, 3] as const).filter((n) => (o.niveaux as unknown[]).includes(n)) : [];
-  const themes = Array.isArray(o.themes) ? [...new Set(o.themes.filter((t): t is string => typeof t === 'string' && t.length < 60 && estTheme(t)))] : [];
   return {
-    lignes: dans([1, 2, 3, 4, 5], o.lignes, d.lignes),
     imposteurs: dans<number | 'surprise'>([1, 2, 3, 4, 5, 'surprise'], o.imposteurs, d.imposteurs),
-    temps: dans([0, 15, 30, 60] as const, o.temps, d.temps),
-    encre: dans(['libre', 'moyenne', 'courte'] as const, o.encre, d.encre),
-    theme: oui(o.theme, d.theme),
-    imposteurCommence: oui(o.imposteurCommence, d.imposteurCommence),
-    complices: oui(o.complices, d.complices),
+    zero: oui(o.zero, d.zero),
+    tempsReponse: dans([0, 30, 60, 90] as const, o.tempsReponse, d.tempsReponse),
+    tempsDebat: dans([0, 60, 120, 180, 300] as const, o.tempsDebat, d.tempsDebat),
+    source: dans(['melange', 'ecrites', 'reserve'] as const, o.source, d.source),
+    familles: ids(o.familles, estFamille, 20),
+    themes: ids(o.themes, estTheme, 700),
+    commune: dans(['avant', 'apres'] as const, o.commune, d.commune),
     derniereChance: oui(o.derniereChance, d.derniereChance),
     vote: dans(['secret', 'ouvert'] as const, o.vote, d.vote),
-    apresVote: dans(['fin', 'tour'] as const, o.apresVote, d.apresVote),
     egalite: dans(['revote', 'personne'] as const, o.egalite, d.egalite),
-    ordre: dans(['fixe', 'tire'] as const, o.ordre, d.ordre),
-    niveaux: niveaux.length ? [...niveaux] : [...d.niveaux],
-    themes: themes.slice(0, 700),
     manches: dans(MANCHES_POSSIBLES as readonly number[], o.manches, d.manches),
   };
 }
 
-/** Ouvre une partie et distribue la première manche. */
-export function nouvellePartie(
-  joueurs: readonly { id: number; nom: string; signe: number }[],
-  options: Options,
-  secret: MotTire,
-  graine: number,
-  sortis: readonly string[] = [],
-): Partie {
+type Arrivant = { id: number; nom: string; signe: number };
+
+/** Ouvre une partie et distribue les premiers formulaires. */
+export function nouvellePartie(joueurs: readonly Arrivant[], options: Options, question: Question, graine: number, sortis: readonly string[] = []): Partie {
   const noms = joueurs.map((j) => nettoyer(j.nom, NOM_MAX));
   if (joueurs.length < JOUEURS_MIN) refuser(`Il faut être au moins ${JOUEURS_MIN}.`);
-  if (joueurs.length > JOUEURS_MAX) refuser(`La table a ${JOUEURS_MAX} places.`);
+  if (joueurs.length > JOUEURS_MAX) refuser(`Pas plus de ${JOUEURS_MAX} joueurs.`);
   if (noms.some((n) => n === '')) refuser('Il manque un prénom.');
   const cles = noms.map(cleNom);
   const double = cles.findIndex((c, i) => cles.indexOf(c) !== i);
@@ -207,49 +225,48 @@ export function nouvellePartie(
     version: 1,
     joueurs: joueurs.map((j, i) => ({ id: j.id, nom: noms[i]!, signe: j.signe, points: 0, parti: false })),
     options,
-    phase: 'distribution',
+    phase: 'reponse',
     manche: null as unknown as Manche,
     sortis: [...sortis],
     rng: graine >>> 0,
   };
-  return distribuer(p, secret, 1);
+  return distribuer(p, question, 1);
 }
 
-/** La manche suivante, avec un nouveau mot. `arrivants` : ceux qui se sont assis entre-temps. */
-export function mancheSuivante(
-  avant: Partie,
-  secret: MotTire,
-  options: Options = avant.options,
-  arrivants: readonly { id: number; nom: string; signe: number }[] = [],
-): Partie {
+/** La manche suivante, avec une nouvelle question. `arrivants` : ceux qui se sont assis entre-temps. */
+export function mancheSuivante(avant: Partie, question: Question, options: Options = avant.options, arrivants: readonly Arrivant[] = []): Partie {
   if (avant.phase !== 'bilan') refuser('La manche n’est pas finie.');
   const p = structuredClone(avant);
   p.joueurs = [...p.joueurs.filter((j) => !j.parti), ...arrivants.map((j) => ({ ...j, points: 0, parti: false }))].slice(0, JOUEURS_MAX);
   p.options = options;
   if (p.joueurs.length < JOUEURS_MIN) refuser(`Il faut être au moins ${JOUEURS_MIN}.`);
-  return distribuer(p, secret, p.manche.numero + 1);
+  return distribuer(p, question, p.manche.numero + 1);
 }
 
-function distribuer(p: Partie, secret: MotTire, numero: number): Partie {
+/** Question ratée ou déjà connue : on en donne une autre, sans compter la manche. */
+export function changerQuestion(avant: Partie, question: Question): Partie {
+  if (avant.phase === 'bilan' || avant.phase === 'fin') refuser('La manche est déjà finie.');
+  const p = structuredClone(avant);
+  p.joueurs = p.joueurs.filter((j) => !j.parti);
+  return distribuer(p, question, p.manche.numero);
+}
+
+function distribuer(p: Partie, question: Question, numero: number): Partie {
   const h = new Hasard(p.rng);
-  const ids = p.joueurs.map((j) => j.id);
-  const max = imposteursMax(ids.length);
-  const voulu = p.options.imposteurs;
-  const n = voulu === 'surprise' ? 1 + h.entier(max) : Math.min(voulu, max);
-  const imposteurs = h.melanger(ids).slice(0, n);
-  p.phase = 'distribution';
-  p.sortis.push(secret.mot);
+  const participants = p.joueurs.map((j) => j.id);
+  const max = imposteursMax(participants.length);
+  const { imposteurs: voulu, zero } = p.options;
+  // « Personne » sort une fois sur cinq : assez pour douter, trop peu pour lasser.
+  const n = voulu !== 'surprise' ? Math.min(voulu, max) : zero && h.entier(5) === 0 ? 0 : 1 + h.entier(max);
+  p.phase = 'reponse';
+  p.sortis.push(question.cle);
   p.manche = {
     numero,
-    secret,
-    imposteurs,
-    participants: ids,
-    lu: [],
-    ordre: premierOrdre(p.options, ids, imposteurs, h),
-    tour: 1,
-    rang: 0,
-    toursPrevus: p.options.lignes,
-    traits: [],
+    question,
+    imposteurs: h.melanger(participants).slice(0, n),
+    participants,
+    reponses: [],
+    montree: false,
     scrutins: [],
     bulletins: [],
     candidats: [],
@@ -264,77 +281,90 @@ function distribuer(p: Partie, secret: MotTire, numero: number): Partie {
   return p;
 }
 
-/** Fixe : l'ordre de la table, à partir de quelqu'un au hasard. Le traître n'ouvre pas, sauf réglage. */
-function premierOrdre(o: Options, ids: number[], imposteurs: number[], h: Hasard): number[] {
-  const premier = h.choisir(o.imposteurCommence ? ids : ids.filter((i) => !imposteurs.includes(i)));
-  if (o.ordre === 'tire') return [premier, ...h.melanger(ids.filter((i) => i !== premier))];
-  const k = ids.indexOf(premier);
-  return [...ids.slice(k), ...ids.slice(0, k)];
-}
-
 const joueur = (p: Partie, id: number): Joueur => p.joueurs.find((j) => j.id === id) ?? refuser('Tu n’es pas à cette table.');
 const present = (p: Partie, id: number): boolean => p.joueurs.some((j) => j.id === id && !j.parti);
 
-/** Ceux qui jouent encore : ni partis, ni déjà démasqués. */
-export const enJeu = (p: Partie): number[] => p.manche.participants.filter((id) => present(p, id) && !p.manche.demasques.includes(id));
+/** Ceux qui jouent cette manche et sont encore là. */
+export const enJeu = (p: Partie): number[] => p.manche.participants.filter((id) => present(p, id));
 
-/** Celui dont on attend un geste, s'il n'y en a qu'un. */
-export function aQui(p: Partie): number | null {
-  if (p.phase === 'dessin') return p.manche.ordre[p.manche.rang] ?? null;
-  if (p.phase === 'chance') return p.manche.chances.find((c) => c.texte === null)?.joueur ?? null;
-  return null;
-}
-/** Ceux qui n'ont pas encore lu, ou pas encore voté. */
+/** Ceux dont on attend un geste. */
 export function attendus(p: Partie): number[] {
-  if (p.phase === 'distribution') return enJeu(p).filter((id) => !p.manche.lu.includes(id));
-  if (p.phase === 'vote') return enJeu(p).filter((id) => !p.manche.bulletins.some((b) => b.de === id));
-  const q = aQui(p);
-  return q === null ? [] : [q];
+  const m = p.manche;
+  if (p.phase === 'reponse') return enJeu(p).filter((id) => !m.reponses.some((r) => r.joueur === id));
+  if (p.phase === 'vote') return enJeu(p).filter((id) => !m.bulletins.some((b) => b.de === id));
+  if (p.phase === 'chance') return m.chances.filter((c) => c.texte === null).slice(0, 1).map((c) => c.joueur);
+  return [];
 }
 
-/** Combien de personnes ce joueur doit désigner : jamais lui-même, donc parfois une de moins. */
+/** Combien ce joueur doit en tamponner : jamais lui-même, donc parfois un de moins. 0 : autant qu'il veut. */
 export const combienDesigner = (aDesigner: number, candidats: readonly number[], de: number): number =>
   Math.min(aDesigner, candidats.filter((c) => c !== de).length);
+
+/** La question posée à ce joueur. */
+export const questionDe = (m: Manche, id: number): string => lireModele(m.question.modele, m.imposteurs.includes(id) ? ((1 - m.question.cote) as 0 | 1) : m.question.cote);
+export const questionCommune = (m: Manche): string => lireModele(m.question.modele, m.question.cote);
+
+function relireValeur(p: Partie, brut: string | number): string | number {
+  switch (p.manche.question.forme) {
+    case 'texte': {
+      const t = typeof brut === 'string' ? nettoyer(brut, REPONSE_MAX) : '';
+      return t || refuser('Écris une réponse.');
+    }
+    case 'nombre':
+      return typeof brut === 'number' && Number.isInteger(brut) && brut >= 0 && brut <= NOMBRE_MAX ? brut : refuser('Écris un nombre.');
+    case 'note':
+      return typeof brut === 'number' && Number.isInteger(brut) && brut >= 0 && brut <= NOTE_MAX ? brut : refuser(`Une note de 0 à ${NOTE_MAX}.`);
+    case 'personne':
+      return typeof brut === 'number' && p.manche.participants.includes(brut) ? brut : refuser('Choisis quelqu’un de la table.');
+  }
+}
 
 export function jouer(avant: Partie, id: number, action: Action): Partie {
   const p = structuredClone(avant);
   const m = p.manche;
   joueur(p, id);
+  const joue = enJeu(p).includes(id);
   switch (action.t) {
-    case 'lu':
-      if (p.phase !== 'distribution') return p;
-      if (!m.lu.includes(id)) m.lu.push(id);
-      if (attendus(p).length === 0) commencerDessin(p);
-      return p;
-    case 'poser': {
-      if (p.phase !== 'dessin' || aQui(p) !== id) refuser('Ce n’est pas ton tour.');
-      const points = relireTrait(action.points, p.options.encre) ?? refuser('Ta ligne est trop courte. Trace-la d’un seul geste.');
-      m.traits.push({ joueur: id, tour: m.tour, points });
-      avancer(p);
+    case 'repondre': {
+      if (p.phase !== 'reponse' || !joue) refuser('Les réponses sont closes.');
+      const valeur = relireValeur(p, action.valeur);
+      // Tant que tout le monde n'a pas répondu, on peut se corriger.
+      m.reponses = [...m.reponses.filter((r) => r.joueur !== id), { joueur: id, valeur }];
+      if (attendus(p).length === 0) ouvrirLecture(p);
       return p;
     }
+    case 'montrer':
+      if (p.phase === 'lecture' && p.options.commune === 'avant') m.montree = true;
+      return p;
+    case 'scruter':
+      if (p.phase !== 'lecture') return p;
+      if (p.options.commune === 'avant' && !m.montree) refuser('Montre d’abord la question.');
+      ouvrirVote(p);
+      return p;
     case 'voter': {
-      if (p.phase !== 'vote' || !enJeu(p).includes(id)) refuser('Ce n’est pas le moment de voter.');
+      if (p.phase !== 'vote' || !joue) refuser('Ce n’est pas le moment de voter.');
       if (m.bulletins.some((b) => b.de === id)) refuser('Tu as déjà voté.');
       const pour = [...new Set(action.pour)];
-      const n = combienDesigner(m.aDesigner, m.candidats, id);
       if (pour.includes(id)) refuser('Pas toi-même !');
       if (pour.some((c) => !m.candidats.includes(c))) refuser('Cette personne n’est pas en cause.');
-      if (pour.length !== n) refuser(n === 1 ? 'Désigne une personne.' : `Désigne ${n} personnes.`);
+      if (m.aDesigner === 0) {
+        if (pour.length === 0 && !p.options.zero) refuser('Tamponne au moins un dossier.');
+      } else {
+        const n = combienDesigner(m.aDesigner, m.candidats, id);
+        if (pour.length !== n) refuser(n === 1 ? 'Tamponne un dossier.' : `Tamponne ${n} dossiers.`);
+      }
       m.bulletins.push({ de: id, pour });
       if (attendus(p).length === 0) depouiller(p);
       return p;
     }
     case 'deviner':
     case 'renoncer': {
-      if (p.phase !== 'chance' || aQui(p) !== id) refuser('Ce n’est pas à toi de deviner.');
+      if (p.phase !== 'chance' || attendus(p)[0] !== id) refuser('Ce n’est pas à toi de deviner.');
       const c = m.chances.find((x) => x.joueur === id)!;
       c.texte = action.t === 'deviner' ? nettoyer(action.texte, TENTATIVE_MAX) : '';
-      if (action.t === 'deviner' && c.texte === '') refuser('Écris un mot.');
-      c.juste = c.texte !== '' && memeMot(c.texte, m.secret.mot);
-      // Un seul bon mot suffit : les autres traîtres n'ont plus rien à prouver.
-      if (c.juste) m.chances = m.chances.filter((x) => x.texte !== null);
-      if (aQui(p) === null) conclure(p);
+      if (action.t === 'deviner' && c.texte === '') refuser('Écris la question.');
+      c.juste = c.texte !== '' && memeQuestion(c.texte, questionCommune(m), questionDe(m, id));
+      if (attendus(p).length === 0) conclure(p);
       return p;
     }
     case 'accorder': {
@@ -348,77 +378,52 @@ export function jouer(avant: Partie, id: number, action: Action): Partie {
   }
 }
 
-function commencerDessin(p: Partie): void {
-  p.phase = 'dessin';
-  sauterAbsents(p);
-}
-
-/** Passe à la personne suivante ; au bout du tour, on recommence ou on vote. */
-function avancer(p: Partie): void {
-  p.manche.rang += 1;
-  sauterAbsents(p);
-}
-function sauterAbsents(p: Partie): void {
-  const m = p.manche;
-  const la = enJeu(p);
-  for (;;) {
-    while (m.rang < m.ordre.length && !la.includes(m.ordre[m.rang]!)) m.rang += 1;
-    if (m.rang < m.ordre.length) return;
-    if (m.tour >= m.toursPrevus) return ouvrirVote(p);
-    nouveauTour(p);
-  }
-}
-function nouveauTour(p: Partie): void {
-  const m = p.manche;
-  m.tour += 1;
-  m.rang = 0;
-  if (p.options.ordre === 'tire') {
-    const h = new Hasard(p.rng);
-    m.ordre = h.melanger(m.ordre);
-    p.rng = h.etat();
-  }
+function ouvrirLecture(p: Partie): void {
+  p.phase = 'lecture';
+  // Dans l'ordre de la table, pas dans celui des dépôts : traîner à répondre ne doit rien dire.
+  p.manche.reponses.sort((a, b) => p.manche.participants.indexOf(a.joueur) - p.manche.participants.indexOf(b.joueur));
 }
 
 function ouvrirVote(p: Partie): void {
   const m = p.manche;
   p.phase = 'vote';
-  const blanchis = m.scrutins.flatMap((s) => s.accuses);
-  m.candidats = enJeu(p).filter((id) => !blanchis.includes(id));
-  m.aDesigner = m.imposteurs.length - m.demasques.length;
-  m.bulletins = [];
-  m.acquis = [];
-  m.revote = false;
+  m.candidats = enJeu(p);
+  m.aDesigner = p.options.imposteurs === 'surprise' ? 0 : m.imposteurs.length;
 }
 
-/** Les voix de chacun, du plus désigné au moins désigné. */
+/** Les voix de chacun, du plus tamponné au moins tamponné. */
 export function compter(votes: readonly { pour: readonly number[] }[], candidats: readonly number[]): { joueur: number; voix: number }[] {
   return candidats
-    .map((joueur) => ({ joueur, voix: votes.filter((v) => v.pour.includes(joueur)).length }))
+    .map((j) => ({ joueur: j, voix: votes.filter((v) => v.pour.includes(j)).length }))
     .sort((a, b) => b.voix - a.voix);
 }
 
 function depouiller(p: Partie): void {
   const m = p.manche;
   const comptes = compter(m.bulletins, m.candidats).filter((c) => c.voix > 0);
-  const nouveaux: number[] = [];
+  let accuses = [...m.acquis];
   let egalite: number[] = [];
   let places = m.aDesigner;
+  if (places === 0) {
+    // Nombre surprise : est accusé celui que la moitié de la table a tamponné.
+    const votants = m.bulletins.length;
+    accuses = comptes.filter((c) => c.voix * 2 >= votants).map((c) => c.joueur);
+  }
   while (places > 0 && comptes.length > 0) {
     const groupe = comptes.filter((c) => c.voix === comptes[0]!.voix).map((c) => c.joueur);
     if (groupe.length > places) {
       egalite = groupe;
       break;
     }
-    nouveaux.push(...groupe);
+    accuses.push(...groupe);
     comptes.splice(0, groupe.length);
     places -= groupe.length;
   }
-  const accuses = [...m.acquis, ...nouveaux];
   const scrutin: Scrutin = { votes: m.bulletins, accuses, coupables: [], egalite, suite: 'bilan' };
   m.scrutins.push(scrutin);
   m.bulletins = [];
   if (egalite.length > 0 && !m.revote && p.options.egalite === 'revote') {
-    // On ne dit pas encore si les premiers désignés sont coupables : le second vote en dépendrait.
+    // On ne dit pas encore si les premiers accusés le sont à raison : le second vote en dépendrait.
     scrutin.suite = 'revote';
     scrutin.accuses = [];
     m.acquis = accuses;
@@ -428,18 +433,8 @@ function depouiller(p: Partie): void {
     return;
   }
   scrutin.coupables = accuses.filter((id) => m.imposteurs.includes(id));
-  m.demasques.push(...scrutin.coupables);
-  const encore = m.demasques.length < m.imposteurs.length;
-  const dejaProlonge = m.toursPrevus > p.options.lignes;
-  if (encore && p.options.apresVote === 'tour' && !dejaProlonge && enJeu(p).length >= JOUEURS_MIN) {
-    scrutin.suite = 'tour';
-    m.toursPrevus += 1;
-    p.phase = 'dessin';
-    nouveauTour(p);
-    sauterAbsents(p);
-    return;
-  }
-  const tentent = p.options.derniereChance ? m.demasques.filter((id) => present(p, id)) : [];
+  m.demasques = scrutin.coupables;
+  const tentent = p.options.commune === 'apres' && p.options.derniereChance ? m.demasques.filter((id) => present(p, id)) : [];
   if (tentent.length > 0) {
     scrutin.suite = 'chance';
     m.chances = tentent.map((j) => ({ joueur: j, texte: null, juste: false }));
@@ -450,30 +445,39 @@ function depouiller(p: Partie): void {
 }
 
 /**
- * Les points. Innocent : 1 par traître désigné, et 1 de plus si la table gagne.
- * Traître : 3 s'il n'est pas démasqué, 2 s'il l'est mais qu'il trouve le mot.
+ * Les points. Pour la table : 1 par imposteur tamponné, et 1 de plus si le vote est sans faute.
+ * Avec un nombre surprise, un tampon de travers coûte 1 (jamais sous zéro), et ne tamponner
+ * personne quand il n'y avait personne en rapporte 2.
+ * Pour l'imposteur : 3 s'il passe inaperçu, 2 s'il est démasqué mais retrouve la question.
  */
 function conclure(p: Partie): void {
   const m = p.manche;
+  const surprise = p.options.imposteurs === 'surprise';
+  const accuses = m.scrutins.at(-1)?.accuses ?? [];
+  const parfait = m.demasques.length === m.imposteurs.length && accuses.length === m.demasques.length;
   const trouve = m.chances.some((c) => c.juste);
-  const gagnant = m.demasques.length === m.imposteurs.length && !trouve ? 'table' : 'traitres';
-  const designes = (id: number) => new Set(m.scrutins.flatMap((s) => s.votes.filter((v) => v.de === id).flatMap((v) => v.pour)));
-  const points = m.participants.filter((id) => present(p, id)).map((id) => {
+  const votes = m.scrutins.flatMap((s) => s.votes);
+  const points = enJeu(p).map((id) => {
     if (m.imposteurs.includes(id)) {
       const gain = !m.demasques.includes(id) ? 3 : m.chances.some((c) => c.joueur === id && c.juste) ? 2 : 0;
       return { joueur: id, gain };
     }
-    const d = designes(id);
-    return { joueur: id, gain: m.imposteurs.filter((i) => d.has(i)).length + (gagnant === 'table' ? 1 : 0) };
+    const siens = votes.filter((v) => v.de === id);
+    const d = [...new Set(siens.flatMap((v) => v.pour))];
+    if (m.imposteurs.length === 0) return { joueur: id, gain: siens.length > 0 && d.length === 0 ? 2 : 0 };
+    const justes = d.filter((x) => m.imposteurs.includes(x)).length;
+    const faux = surprise ? d.length - justes : 0;
+    return { joueur: id, gain: Math.max(0, justes - faux + (parfait && !trouve ? 1 : 0)) };
   });
   for (const g of points) joueur(p, g.joueur).points += g.gain;
-  m.bilan = { ...m.secret, imposteurs: m.imposteurs, gagnant, points };
+  const { modele, cote } = m.question;
+  m.bilan = { modele, cote, imposteurs: m.imposteurs, gagnant: parfait && !trouve ? 'table' : m.imposteurs.length ? 'imposteurs' : 'personne', points };
+  m.montree = true;
   p.phase = 'bilan';
 }
 
 /** Est-ce la dernière manche prévue ? */
-export const derniere = (p: { options: Options; manche: { numero: number } }): boolean =>
-  p.options.manches > 0 && p.manche.numero >= p.options.manches;
+export const derniere = (p: { options: Options; manche: { numero: number } }): boolean => p.options.manches > 0 && p.manche.numero >= p.options.manches;
 
 /** Après le dernier bilan, ou quand on décide de s'arrêter. */
 export function terminer(avant: Partie): Partie {
@@ -481,60 +485,43 @@ export function terminer(avant: Partie): Partie {
   return { ...structuredClone(avant), phase: 'fin' };
 }
 
-/**
- * Le geste attendu ne viendra pas (temps écoulé, personne absente) : on fait sans. Au dessin,
- * `points` est le trait en cours : posé s'il vaut quelque chose, sinon la personne passe son tour.
- */
-export function forcer(avant: Partie, id: number, points: number[] | null = null): Partie {
+/** Le geste attendu ne viendra pas (temps écoulé, personne absente) : on fait sans. */
+export function forcer(avant: Partie, id: number): Partie {
   if (!attendus(avant).includes(id)) return avant;
-  switch (avant.phase) {
-    case 'distribution':
-      return jouer(avant, id, { t: 'lu' });
-    case 'dessin': {
-      const trait = points && relireTrait(points, avant.options.encre);
-      if (trait) return jouer(avant, id, { t: 'poser', points: trait });
-      const p = structuredClone(avant);
-      avancer(p);
-      return p;
-    }
-    case 'vote': {
-      const p = structuredClone(avant);
-      p.manche.bulletins.push({ de: id, pour: [] });
-      if (attendus(p).length === 0) depouiller(p);
-      return p;
-    }
-    case 'chance':
-      return jouer(avant, id, { t: 'renoncer' });
-    default:
-      return avant;
-  }
+  if (avant.phase === 'chance') return jouer(avant, id, { t: 'renoncer' });
+  const p = structuredClone(avant);
+  if (p.phase === 'reponse') p.manche.reponses.push({ joueur: id, valeur: null });
+  else p.manche.bulletins.push({ de: id, pour: [] });
+  if (attendus(p).length === 0) (p.phase === 'reponse' ? ouvrirLecture : depouiller)(p);
+  return p;
 }
 
-/** Quelqu'un quitte la table pour de bon. Sans traître, ou à moins de trois, la manche s'arrête. */
+/** Quelqu'un quitte la table pour de bon. Sans l'imposteur, ou à moins de trois, la manche s'arrête. */
 export function quitter(avant: Partie, id: number): Partie {
-  const p = structuredClone(avant);
-  const j = p.joueurs.find((x) => x.id === id);
+  const j = avant.joueurs.find((x) => x.id === id);
   if (!j || j.parti) return avant;
+  const p = structuredClone(avant);
   const m = p.manche;
-  const attendu = attendus(p).includes(id);
-  j.parti = true;
-  if (p.phase === 'bilan' || p.phase === 'fin') return p;
-  if (!m.participants.includes(id)) return p;
-  if ((m.imposteurs.includes(id) && !m.demasques.includes(id)) || m.participants.filter((x) => present(p, x)).length < JOUEURS_MIN) {
-    m.bilan = { ...m.secret, imposteurs: m.imposteurs, gagnant: 'personne', points: [] };
+  joueur(p, id).parti = true;
+  if (p.phase === 'bilan' || p.phase === 'fin' || !m.participants.includes(id)) return p;
+  if ((m.imposteurs.includes(id) && !m.demasques.includes(id)) || enJeu(p).length < JOUEURS_MIN) {
+    const { modele, cote } = m.question;
+    m.bilan = { modele, cote, imposteurs: m.imposteurs, gagnant: 'personne', points: [] };
     m.chances = m.chances.filter((c) => c.texte !== null);
+    m.montree = true;
     p.phase = 'bilan';
     return p;
   }
-  m.candidats = m.candidats.filter((x) => x !== id);
-  if (p.phase === 'distribution' && attendus(p).length === 0) commencerDessin(p);
-  else if (p.phase === 'dessin' && attendu) sauterAbsents(p);
-  else if (p.phase === 'vote') {
+  if (p.phase === 'reponse') {
+    m.reponses = m.reponses.filter((r) => r.joueur !== id);
+    if (attendus(p).length === 0) ouvrirLecture(p);
+  } else if (p.phase === 'vote') {
+    m.candidats = m.candidats.filter((x) => x !== id);
     m.bulletins = m.bulletins.map((b) => ({ ...b, pour: b.pour.filter((x) => x !== id) }));
     if (attendus(p).length === 0) depouiller(p);
-  } else if (p.phase === 'chance' && attendu) {
+  } else if (p.phase === 'chance') {
     m.chances = m.chances.filter((c) => c.joueur !== id);
-    if (aQui(p) === null) conclure(p);
+    if (attendus(p).length === 0) conclure(p);
   }
   return p;
 }
@@ -548,13 +535,12 @@ export interface VuePartie {
   manche: number;
   derniere: boolean;
   participants: number[];
-  /** Ordre du tour en cours. */
-  ordre: number[];
-  rang: number;
-  tour: number;
-  toursPrevus: number;
-  traits: Trait[];
-  aQui: number | null;
+  forme: Forme;
+  unite: string;
+  /** La question commune, une fois sur la table. */
+  commune: string | null;
+  /** Vides tant que tout le monde n'a pas répondu. */
+  reponses: Reponse[];
   attendus: number[];
   /** `null` tant que le nombre est une surprise. */
   nbImposteurs: number | null;
@@ -562,22 +548,19 @@ export interface VuePartie {
   candidats: number[];
   aDesigner: number;
   revote: boolean;
-  demasques: number[];
   /** Les votes déjà posés, seulement à main levée. */
   bulletins: { de: number; pour: number[] }[];
   chances: Chance[];
   bilan: Bilan | null;
-  /** Mon addition. `null` : je regarde sans jouer. */
-  moi: { id: number; traitre: boolean; mot: string | null; theme: string | null; complices: number[] } | null;
+  /** Mon formulaire. Rien n'y dit si c'est celui de l'imposteur. `null` : je regarde sans jouer. */
+  moi: { id: number; question: string; reponse: Valeur | undefined } | null;
 }
 
 export function vuePour(p: Partie, id: number | null): VuePartie {
   const m = p.manche;
   const fini = p.phase === 'bilan' || p.phase === 'fin';
-  const traitre = id !== null && m.imposteurs.includes(id);
   const joue = id !== null && m.participants.includes(id);
-  // Avec « surprise », le nombre se découvre au moment de voter.
-  const nombreConnu = p.options.imposteurs !== 'surprise' || p.phase === 'vote' || m.scrutins.length > 0 || fini;
+  const mienne = m.reponses.find((r) => r.joueur === id);
   return structuredClone({
     phase: p.phase,
     joueurs: p.joueurs,
@@ -585,33 +568,22 @@ export function vuePour(p: Partie, id: number | null): VuePartie {
     manche: m.numero,
     derniere: derniere(p),
     participants: m.participants,
-    ordre: m.ordre,
-    rang: m.rang,
-    tour: m.tour,
-    toursPrevus: m.toursPrevus,
-    traits: m.traits,
-    aQui: aQui(p),
+    forme: m.question.forme,
+    unite: m.question.unite,
+    commune: m.montree || fini ? questionCommune(m) : null,
+    reponses: p.phase === 'reponse' ? [] : m.reponses,
     attendus: attendus(p),
-    nbImposteurs: nombreConnu ? m.imposteurs.length : null,
-    // Le détail d'un vote secret ne sort qu'à la fin de la manche ; un revote ne dit rien des désignés.
+    nbImposteurs: p.options.imposteurs !== 'surprise' || fini ? m.imposteurs.length : null,
+    // Le détail d'un vote secret ne sort qu'à la fin de la manche ; un revote ne dit rien des accusés.
     scrutins: fini || p.options.vote === 'ouvert' ? m.scrutins : m.scrutins.map((s) => ({ ...s, votes: anonymes(s) })),
     candidats: m.candidats,
     aDesigner: m.aDesigner,
     revote: m.revote,
-    demasques: m.demasques,
     bulletins: p.options.vote === 'ouvert' ? m.bulletins : [],
-    // Une tentative ratée ne se montre qu'à la fin : elle aiderait le traître suivant.
-    chances: fini ? m.chances : m.chances.map((c) => (c.joueur === id ? c : { ...c, texte: c.texte === null ? null : '' })),
+    // Une tentative ne se montre qu'à la fin : elle aiderait l'imposteur suivant.
+    chances: fini ? m.chances : m.chances.map((c) => ({ ...c, texte: c.texte === null ? null : '', juste: false })),
     bilan: m.bilan,
-    moi: joue
-      ? {
-          id,
-          traitre,
-          mot: traitre && !fini ? null : m.secret.mot,
-          theme: traitre && !fini && !p.options.theme ? null : m.secret.theme,
-          complices: traitre && p.options.complices ? m.imposteurs.filter((i) => i !== id) : [],
-        }
-      : null,
+    moi: joue ? { id, question: questionDe(m, id), reponse: mienne?.valeur } : null,
   });
 }
 

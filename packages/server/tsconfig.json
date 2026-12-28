@@ -6,7 +6,8 @@
     "types": ["node", "vitest/globals"],
     "paths": {
       "@questom/engine": ["../engine/src/index.ts"],
-      "@questom/engine/mots": ["../engine/src/mots.ts"]
+      "@questom/engine/questions": ["../engine/src/questions.ts"],
+      "@questom/engine/bibliotheque": ["../engine/src/bibliotheque.ts"]
     }
   },
   "include": ["src"]

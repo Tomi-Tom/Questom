@@ -98,6 +98,9 @@ for (const p of u.PAIRES) {
   lus += 1;
   // Les paires qui relient deux thèmes (« Crocodile » l'animal, « Crocodile » le pirate) ne vont dans aucune phrase.
   if (p.lien) continue;
+  // Les paires les plus serrées d'Undertom (« potiron » et « citrouille ») donnent deux fois la
+  // même question : personne ne pourrait se trahir, ni se justifier.
+  if (p.difficulte === 3) continue;
   const mots = p.mots.map(propre);
   const cle = [...mots].sort().join('/');
   if (vues.has(cle)) continue;

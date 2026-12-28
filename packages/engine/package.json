@@ -9,9 +9,13 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./mots": {
-      "types": "./dist/mots.d.ts",
-      "default": "./dist/mots.js"
+    "./questions": {
+      "types": "./dist/questions.d.ts",
+      "default": "./dist/questions.js"
+    },
+    "./bibliotheque": {
+      "types": "./dist/bibliotheque.d.ts",
+      "default": "./dist/bibliotheque.js"
     }
   },
   "types": "./dist/index.d.ts",

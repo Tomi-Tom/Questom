@@ -24,7 +24,7 @@ const lire = (nature: string, brut: string): Gabarit[] =>
     .trim()
     .split('\n')
     .map((l, i) => {
-      const m = /^([tnpo])(?::(\S+))?(1)? (.+)$/.exec(l.trim())!;
+      const m = /^([tnpo])(?::([^\s\d]+))?(1)? (.+)$/.exec(l.trim())!;
       return { id: `${nature}${i}`, texte: m[4]!.replace(/'/g, '’'), forme: FORMES[m[1]!]!, unite: m[2] ?? '', singulier: m[3] === '1' };
     });
 export const FORMES: Record<string, Forme> = { t: 'texte', n: 'nombre', p: 'personne', o: 'note' };
@@ -41,6 +41,20 @@ p Qui, à cette table, te fait penser {à} ?
 p Qui, à cette table, parlerait {de} pendant des heures ?
 n Combien de fois par an penses-tu {à} ?
 n:minutes Combien de minutes peux-tu parler {de} sans t'arrêter ?
+t1 Si {le} avait un prénom, ce serait lequel ?
+t1 Si {le} était un plat, ce serait lequel ?
+t Le titre d'un film d'horreur sur {le}
+t Un cadeau pour quelqu'un qui est fou {de}
+t Quelle couleur associes-tu {à} ?
+t Un mensonge énorme à raconter sur {le}
+t Quelle question poserais-tu à un spécialiste {de} ?
+t Une règle à inventer d'urgence sur {le}
+p Qui, à cette table, écrirait une chanson d'amour sur {le} ?
+p À qui, à cette table, demanderais-tu un cours sur {le} ?
+o1 Sur 10, à quel point {le} te manquerait ?
+o Sur 10, à quel point es-tu spécialiste {de} ?
+n:euros Combien d'euros mettrais-tu dans un livre sur {le} ?
+n:jours Combien de jours peux-tu tenir sans penser {à} ?
 `;
 
 /** Les phrases propres à chaque nature, ajoutées à celles qui vont partout. */
@@ -109,7 +123,7 @@ n:minutes Combien de minutes tiendrais-tu dans un ascenseur avec {le} ?
   // Les pays, les villes, les fleuves.
   V: `
 t Que mets-tu en premier dans ta valise pour visiter {le} ?
-t Quelle couleur associes-tu {à} ?
+t Une carte postale {de} : que voit-on dessus ?
 n:jours Combien de jours faut-il pour bien visiter {le} ?
 p Qui, à cette table, se perdrait en visitant {le} ?
 o Sur 10, à quel point as-tu envie de visiter {le} ?
@@ -184,6 +198,9 @@ t Dans quelle conversation pourrait-on entendre « {nu} » ?
 t Si « {nu} » était un plat, ce serait lequel ?
 t Si « {nu} » avait une couleur, ce serait laquelle ?
 t Comment expliquer « {nu} » à ta grand-mère ?
+t Un mensonge énorme à raconter sur « {nu} »
+t Une question à poser à un grand fan de « {nu} »
+o Sur 10, à quel point « {nu} » te manquerait ?
 p Qui, à cette table, te fait penser à « {nu} » ?
 p Qui, à cette table, pourrait parler de « {nu} » pendant une heure ?
 p À qui, à cette table, demanderais-tu d'expliquer « {nu} » ?

@@ -13,7 +13,8 @@ export default defineConfig(
     plugins: [react()],
     resolve: {
       alias: {
-        '@questom/engine/mots': resoudre('../engine/src/mots.ts'),
+        '@questom/engine/questions': resoudre('../engine/src/questions.ts'),
+        '@questom/engine/bibliotheque': resoudre('../engine/src/bibliotheque.ts'),
         '@questom/engine': resoudre('../engine/src/index.ts'),
         '@questom/server/protocole': resoudre('../server/src/protocole.ts'),
       },

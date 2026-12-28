@@ -6,7 +6,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   resolve: {
     alias: {
-      '@questom/engine/mots': fileURLToPath(new URL('../engine/src/mots.ts', import.meta.url)),
+      '@questom/engine/questions': fileURLToPath(new URL('../engine/src/questions.ts', import.meta.url)),
+      '@questom/engine/bibliotheque': fileURLToPath(new URL('../engine/src/bibliotheque.ts', import.meta.url)),
       '@questom/engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)),
     },
   },

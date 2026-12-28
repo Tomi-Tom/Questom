@@ -1,14 +1,12 @@
 /**
- * Les prénoms, et la comparaison tolérante d'un mot tapé avec le mot secret.
+ * Les prénoms, les réponses tapées, et la comparaison tolérante d'une question devinée.
  *
- * Reprise d'Undertom : on juge l'idée, pas l'orthographe. Accents, majuscules, ponctuation,
- * articles de tête et pluriels ne comptent pas. Ici on pardonne en plus une faute de frappe
- * (deux pour un long mot) : le traître tape vite, sur un téléphone, devant tout le monde.
+ * On juge l'idée, pas l'orthographe : accents, majuscules, ponctuation, petits mots et pluriels
+ * ne comptent pas, une faute de frappe se pardonne.
  */
 export const NOM_MAX = 14;
-export const TENTATIVE_MAX = 60;
-
-const ARTICLES = new Set(['le', 'la', 'les', 'l', 'un', 'une', 'des', 'du', 'de', 'd']);
+export const REPONSE_MAX = 40;
+export const TENTATIVE_MAX = 90;
 
 /** Minuscules, sans accents ni ligatures, ponctuation remplacée par des espaces. */
 export function aplatir(texte: string): string {
@@ -23,21 +21,6 @@ export function aplatir(texte: string): string {
 }
 
 const singulier = (m: string): string => (m.length > 2 && /[sx]$/.test(m) ? m.slice(0, -1) : m);
-
-function sansArticle(texte: string): string[] {
-  const mots = aplatir(texte).split(' ').filter(Boolean);
-  while (mots.length > 1 && ARTICLES.has(mots[0]!)) mots.shift();
-  return mots;
-}
-
-/** Les formes sous lesquelles un mot peut être reconnu. */
-function formes(texte: string): string[] {
-  const mots = sansArticle(texte);
-  const tous = aplatir(texte).split(' ').filter(Boolean);
-  const f = [mots.map(singulier).join(''), singulier(mots.join(''))];
-  if (tous.length > mots.length) f.push(singulier(tous.join('')));
-  return f.filter(Boolean);
-}
 
 /** Le nombre de fautes de frappe entre deux mots (deux lettres inversées comptent pour une). */
 function ecart(a: string, b: string): number {
@@ -67,18 +50,38 @@ const alOreille = (m: string): string =>
     .replace(/y/g, 'i')
     .replace(/(.)\1/g, '$1');
 
-/** Vrai si la proposition désigne le mot secret. */
-export function memeMot(proposition: string, mot: string): boolean {
-  const nu = mot.replace(/\s*\([^)]*\)\s*$/, '').trim();
-  const attendues = new Set([...formes(mot), ...(nu ? formes(nu) : [])]);
-  return formes(proposition).some((p) =>
-    [...attendues].some((m) => {
-      if (p === m || (m.length >= 5 && alOreille(p) === alOreille(m))) return true;
-      const permis = m.length >= 9 ? 2 : m.length >= 5 ? 1 : 0;
-      // La première lettre doit tenir : « Poire » n'est pas « Foire ».
-      return permis > 0 && p[0] === m[0] && ecart(p, m) <= permis;
-    }),
-  );
+/** Les petits mots qui ne disent rien de la question. */
+const VIDES = new Set(
+  'le la les l un une des du de d au aux a et ou en y ce c cet cette ces qui que qu quoi quel quelle quels quelles dans sur pour par avec sans chez se s ne n pas plus tu te t toi ton ta tes on il elle est es as son sa ses je j me m mon ma mes si'.split(' '),
+);
+const pleins = (texte: string): string[] => {
+  const mots = aplatir(texte).split(' ').filter(Boolean);
+  const utiles = mots.filter((m) => !VIDES.has(m));
+  return (utiles.length ? utiles : mots).map(singulier);
+};
+const memeMot = (a: string, b: string): boolean => {
+  if (a === b || (b.length >= 5 && alOreille(a) === alOreille(b))) return true;
+  const permis = b.length >= 8 ? 2 : b.length >= 5 ? 1 : 0;
+  return permis > 0 && a[0] === b[0] && ecart(a, b) <= permis;
+};
+
+/**
+ * L'imposteur a-t-il retrouvé la question de la table ? On cherche dans sa phrase la moitié au
+ * moins des mots que la vraie question a et que la sienne n'a pas. En cas de doute, la table tranche.
+ */
+export function memeQuestion(proposition: string, commune: string, sienne: string): boolean {
+  const deja = pleins(sienne);
+  const propres = pleins(commune).filter((m) => !deja.includes(m));
+  const dits = pleins(proposition);
+  if (propres.length === 0) return aplatir(proposition) === aplatir(commune);
+  const trouves = propres.filter((m) => dits.some((d) => memeMot(d, m))).length;
+  return trouves * 2 >= propres.length;
+}
+
+/** « 1 minute », « 12 minutes », « 7/10 » : une réponse prête à lire. */
+export function direNombre(n: number, unite: string): string {
+  const t = String(n).replace(/\B(?=(\d{3})+$)/g, '\u202f');
+  return unite ? `${t}\u00a0${n < 2 ? unite.replace(/^(?!rendez)(.*)s$/, '$1') : unite}` : t;
 }
 
 /** Un texte tapé, nettoyé : ni caractères de contrôle, ni espaces en trop, longueur bornée. */
