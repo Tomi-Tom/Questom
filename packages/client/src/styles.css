@@ -14,11 +14,11 @@
   --feuille: #fdfefd;
   --regle: #cfd3e4;
   --rose: #f9c0cc;
-  --rose-vif: #ef8ba4;
-  --rose-fonce: #a01842;
+  --rose-vif: #f39bb1;
+  --rose-fonce: #860f36;
   --vert: #c6e8d1;
   --vert-vif: #8fd2a8;
-  --vert-fonce: #0f5236;
+  --vert-fonce: #0a4129;
   --tampon: #5a2fc0;
   --ticket: #ffd84a;
   --ticket-bord: #c99700;
@@ -116,7 +116,7 @@ input:not([type='checkbox'], [type='radio']) {
   font-size: max(1.125rem, 16px);
 }
 input::placeholder {
-  color: #777299;
+  color: #645f88;
   opacity: 1;
 }
 :focus-visible {
@@ -595,6 +595,7 @@ input:checked + .coche .coche-trait {
   inset: 0;
   height: var(--vue-h, 100dvh);
   display: grid;
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   padding: 0.75rem;
   background: rgb(37 29 73 / 0.72);
@@ -764,7 +765,7 @@ input:checked + .coche .coche-trait {
   position: relative;
   width: fit-content;
   margin: 0 auto;
-  font-size: clamp(3.4rem, 18.6vw, 7.5rem);
+  font-size: clamp(3rem, 17vw, 7.2rem);
   font-weight: 900;
   font-stretch: 104%;
   letter-spacing: -0.045em;
@@ -915,7 +916,7 @@ html[data-forme='table'] .accueil .titre {
 }
 html[data-forme='table'] .accueil .titre h1 {
   margin: 0;
-  font-size: min(11.4vw, 21vh);
+  font-size: min(9.5vw, 19vh);
 }
 html[data-forme='table'] .accueil .titre p {
   max-width: 34rem;
@@ -930,10 +931,10 @@ html[data-forme='table'] .accueil .demonstration {
   padding: 2.9rem 2.2rem 2.2rem;
 }
 html[data-forme='table'] .accueil .demonstration .question {
-  font-size: 1.7rem;
+  font-size: 1.95rem;
 }
 html[data-forme='table'] .accueil .demonstration .ecrit {
-  font-size: 2rem;
+  font-size: 2.3rem;
 }
 html[data-forme='table'] .accueil .portes {
   grid-area: 1 / 2 / 3 / 3;
@@ -1059,7 +1060,7 @@ html[data-forme='table'] .porte-ligne h2 {
   height: 1.8rem;
 }
 .registre > ol input {
-  min-height: 42px;
+  min-height: 44px;
   border: 0;
   border-radius: 2px;
   background: var(--feuille);
@@ -1205,7 +1206,7 @@ html[data-forme='table'] .registre > .assis li > .signe {
   top: -1.05rem;
   left: 0;
   width: 4.4rem;
-  height: 2.7rem;
+  height: max(2.7rem, 44px);
   padding: 0.3rem;
   border-radius: 6px 10px 0 0;
 }
@@ -1215,10 +1216,8 @@ html[data-forme='table'] .registre > ol input {
 }
 html[data-forme='table'] .registre .oter {
   position: absolute;
-  top: -0.1rem;
-  right: 0.1rem;
-  width: 2.4rem;
-  height: 2.2rem;
+  top: -0.15rem;
+  right: 0;
 }
 html[data-forme='table'] .registre > .assis .nom {
   padding: 0.35rem 0.6rem;

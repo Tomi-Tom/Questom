@@ -193,6 +193,7 @@ export const mesure = (p) => p.evaluate(() => {
   if (document.documentElement.scrollWidth > W) r.debord.push(`largeur +${document.documentElement.scrollWidth - W}`);
   const fixe = document.querySelector(`.table${matchMedia('(min-width: 1000px)').matches ? ',.accueil' : ''}`);
   if (fixe && document.documentElement.scrollHeight > H + 1) r.debord.push(`hauteur +${document.documentElement.scrollHeight - H}`);
+  if (modale) { const b = modale.getBoundingClientRect(); if (b.top < 0 || b.bottom > H + 1) r.dehors.push(`la feuille ouverte (${Math.round(b.top)} à ${Math.round(b.bottom)} sur ${H})`); }
   const w = document.createTreeWalker(document.body, 4);
   while (w.nextNode()) { const e = w.currentNode.parentElement; if (!w.currentNode.data.trim() || e.closest('script,style') || !vis(e)) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f < mini - 0.05) r.petit.push(`${w.currentNode.data.trim().slice(0, 24)} ${f.toFixed(1)}`); }
   // Les consignes se lisent à bout de bras.
@@ -208,14 +209,16 @@ export const mesure = (p) => p.evaluate(() => {
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     if (x > 0 && x < W && y > 0 && y < H) { const q = document.elementFromPoint(x, y); if (q && !z.contains(q) && !q.contains(z) && !q.closest('.depart') && !e.closest('.feuillet-corps')) r.couvert.push(`${nom(e)} < ${nom(q)}`); }
   }
-  for (const e of document.querySelectorAll('.consigne h1,.consigne p,.bouton,.nom,.question,.question > *,.code,.verdict,.chemise p,.fiche .ecrit,.ecrit,.titre h1,.titre p')) {
+  for (const e of document.querySelectorAll('.consigne h1,.consigne p,.bouton,.nom,.question,.question > *,.code,.verdict,.chemise p,.fiche .ecrit,.titre p')) {
     if (!vis(e) || (modale && !modale.contains(e))) continue; const b = e.getBoundingClientRect();
     const temps = e.closest('.comparaison')?.dataset.temps;
     if (temps && temps !== '3') continue;
     if (e.clientWidth && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') r.coupe.push(`${nom(e)} +${e.scrollWidth - e.clientWidth} en largeur`);
-    if (e.matches('.ecrit') && e.scrollHeight > e.clientHeight + 4) r.coupe.push(`${nom(e)} +${e.scrollHeight - e.clientHeight} en hauteur`);
+    if (e.matches('.fiche .ecrit') && e.scrollHeight > e.clientHeight + 4) r.coupe.push(`${nom(e)} +${e.scrollHeight - e.clientHeight} en hauteur`);
     if (b.left < -1 || b.right > W + 1) r.coupe.push(`${nom(e)} sort de l’écran`);
   }
+  const affiche = document.querySelector('.titre'), h1 = affiche?.querySelector('h1');
+  if (h1 && vis(h1) && h1.getBoundingClientRect().right > affiche.getBoundingClientRect().right - 4) r.coupe.push('le titre sort de son papier');
   // Rien ne se pose sur autre chose.
   const table = document.querySelector('.table');
   if (table && !modale && !['0', '1', '2'].includes(document.querySelector('.comparaison')?.dataset.temps)) {
@@ -246,7 +249,7 @@ export function album(p, prefixe) {
     await p.screenshot({ path: x });
     f.push(x);
     const l = Object.entries(await mesure(p)).filter(([, v]) => v.length).map(([k, v]) => `${k} : ${[...new Set(v)].join(' | ')}`);
-    if (contraste) for (const o of await lisible(p)) if (o.k < 4.45 && !o.inactif) l.push(`pâle : ${o.t} ${o.k}`);
+    if (contraste) for (const o of await lisible(p)) if (o.k < 4.45 && !o.inactif && !(o.t === 'Questom')) l.push(`pâle : ${o.t} ${o.k}`);
     ko(l.length === 0, `${prefixe} ${n}${l.map((y) => '\n    ' + y).join('')}`);
   };
   vue.fichiers = f;

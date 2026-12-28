@@ -57,7 +57,9 @@ export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = fa
           <>
             <span className="onglet">
               <Signe s={d.signe} />
-              <span className="nom">{d.nom}</span>
+              <span className="nom" data-long={d.nom.length > 9 || undefined}>
+                {d.nom}
+              </span>
               {d.note && <small>{d.note}</small>}
               {d.points !== undefined && (
                 <span className="points" aria-label={`${d.points} point${d.points > 1 ? 's' : ''}`}>
@@ -65,7 +67,7 @@ export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = fa
                 </span>
               )}
             </span>
-            <span className="fiche" data-vide={d.reponse === undefined || undefined} data-long={(d.reponse?.length ?? 0) > 20 || undefined}>
+            <span className="fiche" data-vide={d.reponse === undefined || undefined} data-long={(d.reponse?.length ?? 0) > 20 || undefined} data-court={(d.reponse && d.reponse.length < 9) || undefined}>
               {d.reponse === undefined ? d.fait && <span className="depose">déposé</span> : d.reponse === null ? <em>sans réponse</em> : <span className="ecrit">{typo(d.reponse)}</span>}
             </span>
             {tampons.length > 0 && (

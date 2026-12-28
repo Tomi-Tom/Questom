@@ -9,7 +9,7 @@ import { RESERVE } from './reserve-donnees.js';
 const o = (x: Partial<Options>): Options => ({ ...OPTIONS_DEPART, ...x });
 
 /** Ce qu'un correcteur relèverait : élisions oubliées, « à le », « de les », trous restés vides. */
-const FAUTES = /[{}[\]|]|undefined| {2}|(^|[ ’])(le|la|de|que|ne|se|te|je) (?=[aeiouéèêàâôîœ](?!uistiti|nze|ui))|\bà les?\b|\bde les?\b/i;
+const FAUTES = /[{}[\]|]|undefined| {2}|(^|[ ’])(le|la|de|que|ne|se|te|je) (?=[aeiouéèêàâôîœ](?!uistiti|kulélé|nze|ui))|\bà les?\b|\bde les?\b/i;
 
 describe('les questions écrites', () => {
   it('sont plus de 300, sans doublon, dans six familles', () => {
@@ -27,7 +27,7 @@ describe('les questions écrites', () => {
         expect(t.length, t).toBeLessThan(110);
         expect(t).not.toMatch(FAUTES);
         // La forme se devine à la phrase : une question porte son point d'interrogation.
-        expect(/^(Que|Qui|Quel|Combien|Où|Quand|Comment|À quel|À qui|Avec qui)/.test(t) && !/[?.]$/.test(t), t).toBe(false);
+        expect(/^(Que|Qui|Quels?|Quelles?|Combien|Où|Quand|Comment|À quel(le)?|À qui|Avec qui) /.test(t) && !/[?.](\s?»)?$/.test(t), t).toBe(false);
       }
     }
   });

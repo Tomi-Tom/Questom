@@ -39,7 +39,7 @@ export function useDepouillement(scrutin: Scrutin | null, cle: string): Scene {
     a(compte + 500, () => setScene({ de: cle, s: { voix: total, accuse: true, fini: true } }));
     return () => minuteurs.forEach((m) => window.clearTimeout(m));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cle]);
+  }, [cle, scrutin !== null]);
   // Tant que l'effet n'a pas tourné, `scene` parle encore du vote d'avant.
   return scrutin && scene.de === cle ? scene.s : DEBUT;
 }

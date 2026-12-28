@@ -132,7 +132,7 @@ t Le défaut qu'on pardonne le plus facilement à [un ami|un voisin]
 t Un cadeau qui fait [toujours plaisir|semblant de faire plaisir]
 t Une activité idéale pour [faire connaissance|se réconcilier]
 t Un nom d'équipe pour [cette table|un club de pétanque]
-t Un mot que [cette table|un enfant de cinq ans] utilise trop
+t Un mot [que cette table|qu'un enfant de cinq ans] utilise trop
 t Ce qui rend une soirée [réussie|interminable]
 t Le meilleur endroit pour [fêter un anniversaire|se retrouver à dix]
 t Une règle que tout le monde devrait suivre [à table|en voiture]
@@ -172,7 +172,7 @@ n:euros Combien d'euros vaut [un bon croissant|un bon café] ?
 n:euros Combien d'euros faudrait-il te donner pour [te raser la tête|manger un ver de terre] ?
 n:minutes Combien de minutes dure une [bonne sieste|bonne réunion] ?
 n:heures Combien d'heures peux-tu [conduire|marcher] sans pause ?
-n Combien de [marches|étages] montes-tu avant d'être à bout de souffle ?
+n Combien [de marches|d'étages] montes-tu avant d'être à bout de souffle ?
 n Combien de [mails|photos] y a-t-il dans ton téléphone ?
 n Combien de fois as-tu [déménagé|changé de coiffure] dans ta vie ?
 n:kilomètres À combien de kilomètres habites-tu de [ton lieu de naissance|la mer] ?
@@ -372,7 +372,7 @@ t Ce qu'on regarde en premier sur [une photo de profil|quelqu'un qui entre dans 
 t Un cadeau pour [une première nuit|un premier anniversaire] à deux
 n:rendez-vous Au bout de combien de rendez-vous peut-on [rester dormir|rencontrer les parents] ?
 n:minutes Combien de minutes dure [un baiser parfait|un premier rendez-vous raté] ?
-n:jours Combien de jours attends-tu avant de [rappeler quelqu'un qui te plaît|avouer que quelqu'un te plaît] ?
+n:jours Combien de jours attends-tu avant [de rappeler quelqu'un qui te plaît|d'avouer que quelqu'un te plaît] ?
 n Combien de fois as-tu eu [un coup de foudre|envie de recontacter un ex] ?
 n Combien de personnes as-tu [embrassées|trouvées très à ton goût] dans ta vie ?
 n:ans Quelle différence d'âge est [trop grande|idéale] dans un couple ?

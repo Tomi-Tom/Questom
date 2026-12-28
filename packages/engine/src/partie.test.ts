@@ -126,7 +126,7 @@ describe('le secret', () => {
     expect(p.manche.reponses.map((r) => r.joueur)).toEqual([1, 2, 3, 4]);
   });
   it('un nombre surprise reste une surprise jusqu’au bilan', () => {
-    const p = jusquAuVote(partie(7, { imposteurs: 'surprise' }));
+    const p = jusquAuVote(partie(7, { imposteurs: 'surprise', zero: true }));
     expect(vuePour(p, 1).nbImposteurs).toBeNull();
     expect(vuePour(votent(p, contre(p, p.manche.imposteurs)), 1).nbImposteurs).toBe(p.manche.imposteurs.length);
   });

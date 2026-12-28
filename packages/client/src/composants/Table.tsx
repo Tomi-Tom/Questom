@@ -525,7 +525,7 @@ const Chemise = ({ joueur, mot }: { joueur: Joueur; mot: string }) => (
     <span className="chemise-onglet">
       <Signe s={joueur.signe} />
     </span>
-    <p>{joueur.nom}</p>
+    <p data-long={joueur.nom.length > 9 || undefined}>{joueur.nom}</p>
     <small>{mot}</small>
   </div>
 );

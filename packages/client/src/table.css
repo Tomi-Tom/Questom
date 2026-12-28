@@ -170,6 +170,11 @@ button.rond svg {
   line-height: 1.05;
   text-align: left;
 }
+/* Rien à taper : la feuille se met au milieu, sous le pouce. */
+.table[data-remplit][data-forme='poche'] .centre:has(.notes, .gens) {
+  align-content: center;
+  padding-top: 0;
+}
 .gens button span {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -343,6 +348,12 @@ button.rond svg {
   min-width: 0;
   min-height: 0;
 }
+/* Un nombre impair : le dernier se met au milieu, pas dans un coin. */
+.dossiers:not(.autour) li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 0.25rem);
+}
 .dossier {
   position: relative;
   container-type: size;
@@ -382,6 +393,11 @@ button.rond svg {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Un long prénom se resserre plutôt que de se couper. */
+.nom[data-long] {
+  font-size: 0.9em;
+  font-stretch: 78%;
+}
 .onglet small {
   flex: none;
   font-size: 0.875rem;
@@ -411,8 +427,13 @@ button.rond svg {
   overflow: hidden;
   padding: 0 0.5rem;
   background: var(--feuille);
-  font-size: clamp(0.95rem, 27cqh, 1.7rem);
+  font-size: clamp(0.95rem, 27cqh, 1.8rem);
   line-height: 1.02;
+  text-align: center;
+  text-wrap: balance;
+}
+.fiche[data-court] > .ecrit {
+  font-size: clamp(0.95rem, 38cqh, 2.7rem);
 }
 .fiche[data-long] > .ecrit {
   font-size: clamp(0.9rem, 21cqh, 1.3rem);
@@ -450,7 +471,7 @@ button.rond svg {
 }
 .dossier[data-absent],
 .dossier[data-hors] {
-  opacity: 0.55;
+  filter: grayscale(0.75) brightness(0.86);
 }
 .dossier[data-accuse] {
   animation: secoue 0.4s;
@@ -511,7 +532,7 @@ button.rond svg {
   bottom: 12%;
   padding: 0.28em 0.4em;
   background: rgb(255 255 255 / 0.84);
-  font-size: clamp(1rem, 25cqh, 1.7rem);
+  font-size: clamp(0.9rem, min(25cqh, 13cqw), 1.7rem);
   rotate: -9deg;
   animation: tombe 0.24s ease-out;
 }
@@ -585,6 +606,10 @@ button.rond svg {
 }
 .table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .dossiers {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.table[data-gens='beaucoup']:is([data-phase='bilan'], [data-forme='couche']) .dossiers:not(.autour) li:last-child:nth-child(odd) {
+  grid-column: auto;
+  width: auto;
 }
 .table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .onglet {
   min-width: 100%;
@@ -738,6 +763,9 @@ html[data-serre='fort'] {
 }
 
 /* ─── À l'ordinateur ─── */
+.table:has(.autour > li:nth-child(5)) .sonnette {
+  display: none !important;
+}
 .table[data-forme='table'] {
   --milieu: clamp(31rem, 41vw, 46rem);
   display: grid;
@@ -813,14 +841,13 @@ html[data-serre='fort'] {
 }
 .table[data-forme='table'] .consigne {
   min-height: 5.4rem;
-  padding-inline: 1.4rem;
   text-align: center;
 }
 .table[data-forme='table'] .barre:has(.afficheur) .consigne {
   padding-inline: 5.4rem;
 }
 .table[data-forme='table'] .consigne h1 {
-  font-size: 2.1rem;
+  font-size: 1.95rem;
 }
 .table[data-forme='table'] .consigne p {
   margin-top: 0.3rem;
@@ -833,24 +860,32 @@ html[data-serre='fort'] {
 .table[data-forme='table'] .formulaire {
   --bande: 2rem;
   margin-inline: -1.1rem;
-  padding: 1rem calc(var(--bande) + 1.4rem) 1.6rem;
+  padding: 1rem calc(var(--bande) + 1.4rem) 1.8rem;
+}
+.table[data-forme='table'] .centre > .formulaire {
+  display: flex;
+  flex-direction: column;
+  min-height: 20rem;
+}
+.table[data-forme='table'] .centre > .formulaire > .question:last-child {
+  margin-block: auto;
 }
 .table[data-forme='table'] .formulaire > header {
   margin-bottom: 1rem;
   font-size: 1.125rem;
 }
 .table[data-forme='table'] .question {
-  font-size: 2.35rem;
-  line-height: 1.12;
+  font-size: 3rem;
+  line-height: 1.08;
 }
 .table[data-forme='table'] .question[data-taille='m'] {
-  font-size: 2.1rem;
+  font-size: 2.7rem;
 }
 .table[data-forme='table'] .question[data-taille='l'] {
-  font-size: 1.85rem;
+  font-size: 2.3rem;
 }
 .table[data-forme='table'] .question[data-taille='xl'] {
-  font-size: 1.6rem;
+  font-size: 1.95rem;
 }
 .table[data-forme='table'] .comparaison .formulaire {
   padding-block: 0.7rem 1rem;
@@ -897,6 +932,38 @@ html[data-serre='fort'] {
 }
 .table[data-forme='table'] .chemise p {
   font-size: 4rem;
+}
+.chemise p[data-long] {
+  font-size: 2.1rem !important;
+}
+.table[data-forme='table'] .chemise p[data-long] {
+  font-size: 3.2rem !important;
+}
+/* Tablette couchée, clavier sorti : le sous-main seul. */
+html[data-serre] .table[data-forme='table'][data-remplit] {
+  .dossiers,
+  .decor {
+    display: none;
+  }
+  .sousmain {
+    margin: 0;
+    padding: 0.7rem 2.2rem 5rem;
+  }
+  .consigne {
+    min-height: 0;
+  }
+  .centre > .formulaire {
+    min-height: 0;
+  }
+  .question {
+    font-size: 1.6rem;
+  }
+  .ligne-reponse input {
+    min-height: 3rem;
+  }
+  .mains {
+    padding-bottom: 0.8rem;
+  }
 }
 .table[data-forme='table'] .chemise-onglet {
   width: 9rem;
@@ -976,6 +1043,9 @@ html[data-serre='fort'] {
   padding-inline: 0.8rem;
   font-size: clamp(1.4rem, 23cqh, 2.6rem);
 }
+.table[data-forme='table'] .fiche[data-court] > .ecrit {
+  font-size: clamp(1.4rem, min(36cqh, 22cqw), 4.4rem);
+}
 .table[data-forme='table'] .fiche[data-long] > .ecrit {
   font-size: clamp(1.15rem, 16cqh, 1.9rem);
 }
@@ -1000,7 +1070,7 @@ html[data-serre='fort'] {
   font-size: 1.8rem;
 }
 .table[data-forme='table'] .suspect {
-  font-size: clamp(1.4rem, 20cqh, 2.4rem);
+  font-size: clamp(1.1rem, min(20cqh, 13cqw), 2.4rem);
 }
 @media (hover: hover) {
   .dossiers[data-vote] button.dossier {

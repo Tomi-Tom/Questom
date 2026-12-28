@@ -15,7 +15,7 @@ export function useHauteurVisible(): void {
       const racine = document.documentElement;
       racine.style.setProperty('--vue-h', `${Math.round(v.height)}px`);
       const couche = v.width > 559 && v.width < 1000;
-      const [serre, fort] = couche ? [300, 240] : [420, 300];
+      const [serre, fort] = v.width >= 1000 ? [560, 0] : couche ? [300, 240] : [420, 300];
       if (v.height < serre) racine.dataset.serre = v.height < fort ? 'fort' : 'oui';
       else delete racine.dataset.serre;
       if (v.width < 560 && v.height <= 700) racine.dataset.basse = 'oui';
