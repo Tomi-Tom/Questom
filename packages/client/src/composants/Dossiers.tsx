@@ -32,7 +32,7 @@ export interface Dossier {
 }
 
 /** De quoi écrire le plus gros possible sans déborder : sa longueur, et celle de son plus long mot. */
-const ampleur = (t: string): CSSProperties => ({ '--n': t.length, '--l': Math.max(...t.split(/[\s-]+/).map((m) => m.length)) }) as CSSProperties;
+const ampleur = (t: string): CSSProperties => ({ '--n': t.length, '--l': Math.max(...typo(t).split(/[ -]+/).map((m) => m.length)) }) as CSSProperties;
 
 /** Où va chaque dossier autour du sous-main : la moitié à gauche, la moitié à droite. */
 function placer(i: number, n: number): CSSProperties {

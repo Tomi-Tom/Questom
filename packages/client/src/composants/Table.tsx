@@ -442,7 +442,8 @@ function verdictDe(vue: VuePartie): string | null {
   if (b.gagnant === 'personne' || b.imposteurs.length === 0) return null;
   const pris = vue.scrutins.at(-1)?.coupables.length ?? 0;
   if (vue.chances.some((c) => c.juste)) return 'Bien deviné';
-  return pris === b.imposteurs.length ? 'Démasqué' : pris > 0 ? `${pris} sur ${b.imposteurs.length}` : 'Inaperçu';
+  const s = b.imposteurs.length > 1 ? 's' : '';
+  return pris === b.imposteurs.length ? `Démasqué${s}` : pris > 0 ? `${pris} sur ${b.imposteurs.length}` : `Inaperçu${s}`;
 }
 
 interface Contexte {

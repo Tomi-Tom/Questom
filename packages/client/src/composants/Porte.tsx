@@ -45,7 +45,7 @@ export function Porte({ invite = null, occupe = false, message = null, surEntrer
       )}
       <div className="rejoindre">
         <label className="champ">
-          <span>{invite ? 'Le code de la table' : 'Ou le code d’une table'}</span>
+          <span>{invite ? 'Le code de la table' : 'Ou un code reçu'}</span>
           <input name="code" value={code} maxLength={8} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="KZQB" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="go" />
         </label>
         <Bouton genre={invite ? 'ticket' : 'etiquette'} type="submit" disabled={occupe} onClick={(e) => { e.preventDefault(); entrer(true); }}>

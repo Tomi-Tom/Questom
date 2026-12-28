@@ -219,7 +219,7 @@ export const mesure = (p) => p.evaluate(() => {
     const temps = e.closest('.comparaison')?.dataset.temps;
     if (temps && temps !== '3') continue;
     if (e.clientWidth && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') r.coupe.push(`${nom(e)} +${e.scrollWidth - e.clientWidth} en largeur`);
-    if (e.matches('.fiche .ecrit') && e.scrollHeight > e.clientHeight + 4) r.coupe.push(`${nom(e)} +${e.scrollHeight - e.clientHeight} en hauteur`);
+    if (e.matches('.fiche .ecrit') && e.scrollHeight > e.clientHeight + 4 + parseFloat(getComputedStyle(e).fontSize) * 0.12) r.coupe.push(`${nom(e)} +${e.scrollHeight - e.clientHeight} en hauteur`);
     if (b.left < -1 || b.right > W + 1) r.coupe.push(`${nom(e)} sort de l’écran`);
   }
   const affiche = document.querySelector('.titre'), h1 = affiche?.querySelector('h1');

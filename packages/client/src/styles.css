@@ -534,6 +534,9 @@ input:checked + .coche .coche-trait {
   gap: 1rem;
   padding-block: 1.1rem 1rem;
 }
+.reglages > * {
+  flex: none;
+}
 .groupe {
   border-top: 2px solid var(--regle);
 }
@@ -765,7 +768,7 @@ input:checked + .coche .coche-trait {
   position: relative;
   width: fit-content;
   margin: 0 auto;
-  font-size: clamp(3rem, 17vw, 6.6rem);
+  font-size: clamp(3rem, 17vw, 6.1rem);
   font-weight: 900;
   font-stretch: 104%;
   letter-spacing: -0.045em;

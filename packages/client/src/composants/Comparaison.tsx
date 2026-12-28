@@ -49,7 +49,7 @@ export function Comparaison({ bilan, noms, temps, verdict }: { bilan: Bilan; nom
         <Formulaire papier="rose" entete={<span>{typo(`Pour ${noms}`)}</span>}>
           <QuestionACase morceaux={morceaux(bilan.modele, (1 - bilan.cote) as 0 | 1)} />
           {verdict && (
-            <span className="verdict" aria-hidden="true">
+            <span className="verdict" data-bas={bilan.imposteurs.length > 1 || undefined} aria-hidden="true">
               {verdict}
             </span>
           )}

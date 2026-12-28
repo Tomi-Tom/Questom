@@ -18,7 +18,7 @@ export function useHauteurVisible(): void {
       const [serre, fort] = v.width >= 1000 ? [560, 0] : couche ? [300, 240] : [420, 300];
       if (v.height < serre) racine.dataset.serre = v.height < fort ? 'fort' : 'oui';
       else delete racine.dataset.serre;
-      if (v.width < 560 && v.height <= 700) racine.dataset.basse = 'oui';
+      if (v.width < 560 && v.height <= 700) racine.dataset.basse = v.height <= 600 ? 'fort' : 'oui';
       else delete racine.dataset.basse;
       // Sous le clavier d'iOS, la page a glissé vers le haut : la question serait hors de l'écran.
       if (v.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);

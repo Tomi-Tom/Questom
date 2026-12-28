@@ -70,16 +70,16 @@ button.rond svg {
 .pastille {
   display: inline-grid;
   place-items: center;
-  width: 1.3em;
-  height: 1.3em;
-  margin: -0.1em 0.4em -0.1em 0;
+  width: 1.16em;
+  height: 1.16em;
+  margin: -0.1em 0.4em -0.1em 0.1em;
   border-radius: 3px;
   vertical-align: -0.22em;
   box-shadow: 0 0 0 2px #fff;
 }
 .pastille .signe {
-  width: 0.95em;
-  height: 0.95em;
+  width: 0.86em;
+  height: 0.86em;
 }
 .barre-fin {
   display: flex;
@@ -345,12 +345,22 @@ button.rond svg {
   opacity: 0;
   rotate: -5deg;
 }
+.comparaison .verdict[data-bas] {
+  top: auto !important;
+  bottom: -0.7rem;
+}
 .comparaison[data-temps='3'] .verdict {
   opacity: 1;
   animation: tombe 0.34s ease-out;
 }
 
 /* ─── Les dossiers ─── */
+.table[data-forme='couche'][data-gens='beaucoup'] .nom {
+  font-stretch: 80%;
+}
+.table[data-forme='couche'][data-gens='beaucoup'][data-phase='bilan'] .onglet small {
+  display: none;
+}
 .dossiers {
   flex: 1;
   min-height: 0;
@@ -560,11 +570,11 @@ button.rond svg {
 .suspect {
   position: absolute;
   z-index: 2;
-  right: 8%;
+  right: 5%;
   bottom: 12%;
   padding: 0.28em 0.4em;
   background: rgb(255 255 255 / 0.84);
-  font-size: clamp(0.9rem, min(25cqh, 13cqw), 1.7rem);
+  font-size: clamp(0.7rem, min(25cqh, 11.5cqw), 1.7rem);
   rotate: -9deg;
   animation: tombe 0.24s ease-out;
 }
@@ -653,6 +663,53 @@ html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .onglet {
   gap: 0.2rem;
   min-width: 100%;
   padding-inline: 0.25rem;
+}
+html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .nom[data-long] {
+  font-stretch: 62%;
+  letter-spacing: -0.02em;
+}
+/* Au bilan, les réponses sont déjà lues : il reste qui, et combien. */
+html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'][data-phase='bilan'] {
+  .fiche,
+  .tampons {
+    display: none;
+  }
+  .dossiers {
+    grid-auto-rows: 2rem;
+  }
+  .onglet {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .gain {
+    top: 0.25rem;
+    right: -0.1rem;
+    bottom: 0.25rem;
+    left: auto;
+    padding: 0 0.3rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+    rotate: none;
+  }
+  .dossier[data-imposteur] {
+    outline: 4px solid var(--rose-vif);
+    border-radius: 4px;
+  }
+}
+html[data-basse='fort'] .table[data-forme='poche'] {
+  .bouton.ticket {
+    padding-inline: 1.8rem;
+    font-size: 1.15rem;
+  }
+}
+html[data-basse='fort'] .table[data-forme='poche'][data-gens='beaucoup'] {
+  .formulaire:not(.vert, .rose) > header,
+  .verso > p {
+    display: none;
+  }
+}
+html[data-basse='fort'] .table[data-forme='poche'][data-gens='beaucoup'][data-phase='lecture'] .consigne p {
+  display: none;
 }
 .table[data-gens='beaucoup']:is([data-phase='bilan'], [data-forme='couche']) .dossiers:not(.autour) li:last-child:nth-child(odd) {
   grid-column: auto;
@@ -975,6 +1032,11 @@ html[data-serre='fort'] {
 .table[data-forme='table'] .notes {
   grid-template-columns: repeat(11, 1fr);
   margin-top: 1.4rem;
+}
+@media (pointer: coarse) {
+  .table[data-forme='table'] .notes {
+    grid-template-columns: repeat(6, 1fr);
+  }
 }
 .table[data-forme='table'] .notes button {
   min-height: 3.6rem;
