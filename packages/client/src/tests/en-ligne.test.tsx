@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CanalSalon, type EtatCanal } from '../en-ligne/canal.js';
 import { EnLigne } from '../en-ligne/EnLigne.js';
 import { lirePlace } from '../en-ligne/memoire.js';
-import { TraitVif } from '../lib/vif.js';
 import { FauxWS, brancher, dernier } from './faux-salon.js';
 
 beforeEach(() => {
@@ -26,7 +25,7 @@ afterEach(() => {
 describe('le fil', () => {
   const ouvrir = (demande: ConstructorParameters<typeof CanalSalon>[1]) => {
     const vu: { etat: EtatCanal | null } = { etat: null };
-    return { canal: new CanalSalon('ws://salon/ws', demande, (e) => (vu.etat = e), new TraitVif()), vu };
+    return { canal: new CanalSalon('ws://salon/ws', demande, (e) => (vu.etat = e)), vu };
   };
 
   it('ouvre une table, garde la place, et revient avec le jeton après une coupure', () => {
@@ -69,8 +68,8 @@ describe('le fil', () => {
 describe('une page sur un vrai salon', () => {
   const passer = (ms = 100) => act(() => vi.advanceTimersByTimeAsync(ms));
 
-  it('le mot n’est lisible que sous le doigt, et rien de ce qui arrive ne désigne le traître', async () => {
-    localStorage.setItem('questom.options', JSON.stringify({ ...OPTIONS_DEPART, lignes: 1 }));
+  it('chacun ne reçoit que sa question, et rien de ce qui arrive ne désigne l’imposteur', async () => {
+    localStorage.setItem('questom.options', JSON.stringify({ ...OPTIONS_DEPART, source: 'ecrites', familles: ['quotidien'] }));
     const salon = brancher();
     const autres = ['Karim', 'Jeanne'].map((nom, i) => {
       const recus: MessageServeur[] = [];
@@ -84,31 +83,41 @@ describe('une page sur un vrai salon', () => {
     }
     await passer();
     expect(document.body.textContent).toContain('Karim');
-    fireEvent.click(screen.getByRole('button', { name: /Distribuer les additions/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Distribuer les formulaires/ }));
     await passer();
 
     const vue = (l: MessageServeur[]) => l.filter((m) => m.t === 'etat').at(-1)!.vue.partie!;
     const miens = () => dernier().recus.map((m) => JSON.parse(m) as MessageServeur);
     const tous = [vue(miens()), ...autres.map((a) => vue(a.recus))];
-    const traitres = tous.filter((v) => v.moi!.traitre);
-    const mot = tous.find((v) => !v.moi!.traitre)!.moi!.mot!;
-    expect(traitres).toHaveLength(1);
-    // Le traître n'a le mot nulle part ; les autres n'ont de lui aucune trace.
+    const questions = tous.map((v) => v.moi!.question);
+    // Deux personnes ont la même, une seule a l'autre : personne ne reçoit celle qui n'est pas la sienne.
+    expect(new Set(questions).size).toBe(2);
     for (const v of tous) {
       const brut = JSON.stringify(v);
-      if (v.moi!.traitre) expect(brut).not.toContain(`"${mot}"`);
-      expect(brut).not.toMatch(/"(imposteurs|secret)":[[{]/);
-      expect(v.demasques).toEqual([]);
-      expect(JSON.stringify(v.joueurs)).not.toMatch(/tra[iî]tre|imposteur/);
+      for (const q of questions) if (q !== v.moi!.question) expect(brut).not.toContain(q);
+expect(JSON.stringify({ ...v, options: null })).not.toMatch(/"(modele|cote|imposteurs)":/);
+      expect(v.commune).toBeNull();
+      expect(v.bilan).toBeNull();
+      expect(v.reponses).toEqual([]);
     }
 
-    expect(document.body.textContent).not.toMatch(new RegExp(`${mot}|es le traître`));
-    const prise = document.querySelector('.addition-prise')!;
+    // On répond, puis la question ne se relit que sous le doigt.
+    const nu = (t: string | null) => (t ?? '').replace(/[\s\u00a0\u202f]+/g, '');
+    const mienne = nu(tous[0]!.moi!.question);
+    expect(nu(document.body.textContent)).toContain(mienne);
+    const champ = document.querySelector<HTMLInputElement>('.ligne-reponse input');
+    if (champ) fireEvent.change(champ, { target: { value: champ.inputMode === 'numeric' ? '3' : 'des pâtes' } });
+    else fireEvent.click(document.querySelector('.notes button, .gens button')!);
+    fireEvent.click(document.querySelector('.mains .bouton.ticket')!);
+    await passer();
+    expect(vue(miens()).attendus).toHaveLength(2);
+    expect(nu(document.body.textContent)).not.toContain(mienne);
+    const prise = document.querySelector('.relire-prise')!;
     fireEvent.pointerDown(prise, { button: 0 });
-    expect(document.querySelector('.addition-dedans')!.textContent).toContain(tous[0]!.moi!.traitre ? 'Tu es le traître' : mot);
+    expect(nu(document.body.textContent)).toContain(mienne);
     fireEvent.pointerUp(window);
-    expect(document.body.textContent).not.toMatch(new RegExp(`${mot}|es le traître`));
+    expect(nu(document.body.textContent)).not.toContain(mienne);
     // Rien de secret n'est rangé dans l'appareil.
-    expect(JSON.stringify({ ...localStorage })).not.toContain(mot);
+    expect(nu(JSON.stringify({ ...localStorage }))).not.toContain(mienne);
   });
 });

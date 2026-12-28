@@ -1,11 +1,11 @@
-// Ce que partagent les vérifications : ouvrir un appareil, tracer une vraie ligne, mesurer, assembler les captures.
+// Ce que partagent les vérifications : ouvrir un appareil, remplir un formulaire, mesurer, assembler les captures.
 import fs from 'fs';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { lisible } from '../lisible.mjs';
 
 export const ADRESSE = 'http://localhost:5200/';
-export const ouvrir = () => chromium.launch({ channel: 'chrome' });
+export const ouvrir = () => chromium.launch({ channel: 'chrome', args: ['--mute-audio'] });
 export const taille = (t) => t.replace('t', '').split('x').map(Number);
 export const auDoigt = (t) => t.endsWith('t');
 const VUES = 'questom/vues/';
@@ -17,7 +17,7 @@ export const ko = (vrai, quoi) => {
   if (!vrai) mauvais++;
   console.log(`${vrai ? 'OK' : 'KO'} ${quoi}`);
 };
-/** Une chose qui doit être vraie, sinon la vérification échoue. */
+/** Une chose qui doit être vraie, sinon la vérification s'arrête là. */
 export const exige = (vrai, quoi) => {
   if (vrai) return;
   console.log(`KO EXC ${quoi}`);
@@ -28,12 +28,36 @@ export const bilan = () => {
   console.log(`fini, ${mauvais} point(s) à revoir`);
   if (mauvais) process.exitCode = 1;
 };
+/** « imposteurs=2 commune=apres familles=nombres,amis » → des réglages. */
+export const lireRegles = (l) =>
+  Object.fromEntries(
+    l.map((r) => {
+      const [k, v] = r.split('=');
+      return [k, k === 'familles' || k === 'themes' ? v.split(',') : /^-?\d+$/.test(v) ? Number(v) : v === 'true' ? true : v === 'false' ? false : v];
+    }),
+  );
+export const nu = (t) => t.replace(/[\s\u00a0\u202f]+/g, '');
 
-export async function appareil(b, t, { options = null, depart = '', garde = null, calme = false } = {}) {
+/** Ce qui reste visible au-dessus du clavier, barre du navigateur comprise. */
+const CLAVIERS = { '390x844': 420, '390x664': 330, '360x640': 330, '320x568': 252, '844x390': 178, '820x1180': 760, '1180x820': 400 };
+
+export async function appareil(b, t, { options = null, depart = '', calme = false } = {}) {
   const [width, height] = taille(t);
   const doigt = auDoigt(t);
-  const c = garde ?? (await b.newContext({ viewport: { width, height }, deviceScaleFactor: doigt ? 2 : 1, hasTouch: doigt, isMobile: doigt, reducedMotion: calme ? 'reduce' : 'no-preference' }));
+  const c = await b.newContext({ viewport: { width, height }, deviceScaleFactor: doigt ? 2 : 1, hasTouch: doigt, isMobile: doigt, reducedMotion: calme ? 'reduce' : 'no-preference' });
   if (options) await c.addInitScript((o) => { if (location.protocol !== 'about:' && !sessionStorage.getItem('pose')) { localStorage.setItem('questom.options', JSON.stringify(o)); sessionStorage.setItem('pose', '1'); } }, options);
+  // Un faux clavier : comme sur iPhone, la page garde sa taille et seule la partie visible rétrécit.
+  if (doigt)
+    await c.addInitScript(() => {
+      let h = 0;
+      const v = new EventTarget();
+      const def = (k, get) => Object.defineProperty(v, k, { get });
+      def('width', () => innerWidth); def('height', () => h || innerHeight); def('scale', () => 1);
+      for (const k of ['offsetTop', 'offsetLeft', 'pageTop', 'pageLeft']) def(k, () => 0);
+      Object.defineProperty(window, 'visualViewport', { get: () => v });
+      window.addEventListener('resize', () => v.dispatchEvent(new Event('resize')));
+      window.__clavier = (n) => { h = n; v.dispatchEvent(new Event('resize')); };
+    });
   const p = await c.newPage();
   Object.assign(p, { taille: t, doigt, err: [], trames: [], envois: [] });
   p.on('pageerror', (e) => p.err.push('EXC ' + e.message));
@@ -44,179 +68,169 @@ export async function appareil(b, t, { options = null, depart = '', garde = null
   });
   p.cdp = await c.newCDPSession(p);
   p.bas = async (x, y) => (doigt ? p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }) : (await p.mouse.move(x, y), await p.mouse.down()));
-  p.va = (x, y) => (doigt ? p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }) : p.mouse.move(x, y));
   p.haut = () => (doigt ? p.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }) : p.mouse.up());
   p.tape = async (sel, ms = 30) => {
     const l = typeof sel === 'string' ? p.locator(sel).first() : sel.first();
     await l.waitFor({ state: 'visible', timeout: 12000 });
-    await l.evaluate((e) => { if (e.closest('.ecran,.feuillet-corps,.convives')) e.scrollIntoView({ block: 'center' }); });
-    const r = await l.boundingBox();
+    await l.evaluate((e) => { if (e.closest('.ecran,.feuillet-corps')) e.scrollIntoView({ block: 'center' }); });
+    let r = await l.boundingBox();
+    // Ce qui bouge encore ne se vise pas.
+    for (let i = 0; i < 20; i++) { await p.waitForTimeout(40); const q = await l.boundingBox(); if (q && Math.abs(q.y - r.y) < 0.5 && Math.abs(q.x - r.x) < 0.5) break; r = q ?? r; }
     await p.bas(r.x + r.width / 2, r.y + r.height / 2);
     await p.waitForTimeout(ms);
     await p.haut();
     await p.waitForTimeout(30);
   };
-  /** Appuyé, relâché, mais aucun clic : on rappuie pour finir la partie, et c'est compté comme une faute. */
-  p.perdus = 0;
   p.but = (nom) => p.getByRole('button', { name: nom });
   p.phase = () => p.evaluate(() => { const t = document.querySelector('.table'); return t ? (t.dataset.garde ? 'garde' : t.dataset.phase) : document.querySelector('.fin') ? 'fin' : 'ailleurs'; });
-  await p.addInitScript(() => { window.__ev = []; for (const t of ['pointerdown', 'pointerup', 'pointercancel', 'click', 'touchcancel', 'contextmenu']) window.addEventListener(t, (e) => { window.__ev.push(`${Math.round(performance.now())} ${t} ${e.target.className?.baseVal ?? e.target.className ?? ''}`.slice(0, 60)); window.__ev = window.__ev.slice(-9); }, true); });
-  p.constat = async (nom) => { await p.screenshot({ path: `${VUES}echec-${nom}.png` }); return JSON.stringify(await p.evaluate(() => ({ ev: window.__ev, maintenant: Math.round(performance.now()), titre: document.querySelector('.consigne h1')?.innerText, erreur: document.querySelector('.erreur')?.innerText, mains: document.querySelector('.mains')?.innerText }))); };
+  p.titre = () => p.evaluate(() => document.querySelector('.consigne h1')?.innerText ?? '');
   await p.goto(ADRESSE + depart);
   await p.waitForSelector('.ecran,.table');
   await p.evaluate(() => document.fonts.ready);
   return p;
 }
 
-// ─── Un vrai dessin : un chat au soleil, une ligne à la fois ─────────────────
-const CHAT = [
-  'M250 300 C250 230 330 190 400 210 C470 220 500 290 480 350 C460 420 330 430 280 390 C255 370 248 335 250 300',
-  'M470 380 C560 400 600 480 590 570 C580 650 480 680 390 670 C300 665 270 600 285 520 C290 470 300 430 320 405',
-  'M268 250 C262 210 262 175 270 140 C295 160 315 180 330 205 M330 205 L395 205 C420 180 440 160 465 145 C475 180 478 215 474 260',
-  'M590 600 C650 600 680 540 650 490 C630 455 660 420 690 440',
-  'M310 300 C318 285 335 288 336 304 C334 320 312 318 310 300',
-  'M400 305 C410 290 428 294 428 310 C424 326 402 322 400 305',
-  'M355 345 C365 340 378 342 384 347 C378 358 366 362 368 365 C366 385 345 390 335 378 M368 365 C372 388 395 390 404 376',
-  'M340 668 C335 690 335 710 345 722 C365 728 385 726 392 720 C390 700 390 690 392 672',
-  'M250 345 C215 340 180 335 150 325 C180 340 215 352 248 356 C215 362 185 370 158 384',
-  'M482 340 C520 330 560 322 590 308 C560 330 520 345 486 352 C520 356 560 362 592 374',
-  'M90 130 C60 110 70 60 110 55 C150 52 170 90 150 120 C135 145 105 145 90 130',
-  'M40 735 C140 725 260 745 340 732 C440 722 560 742 665 730',
-  'M480 668 C478 690 480 712 492 722 C510 728 530 724 536 716 C532 700 530 685 530 664',
-  'M190 60 L230 45 M190 60 C205 55 215 50 230 45 C214 62 205 80 215 100 C228 110 240 118 250 125',
-  'M110 170 C112 185 114 195 113 210 C108 195 100 190 92 200 C84 215 75 220 62 226',
-  'M130 560 C100 540 110 500 145 500 C185 502 195 545 165 566 C150 575 125 570 118 550 C120 520 160 520 160 545',
-  'M165 566 C190 590 170 620 200 640 C230 655 245 640 262 655',
-  'M330 250 C338 238 345 232 352 246 C360 230 368 232 374 248 C382 236 392 236 398 250',
-  'M560 470 C548 480 536 482 522 478 C534 494 548 500 566 498 C552 508 538 512 524 508',
-  'M560 130 C545 105 580 90 592 108 C605 85 640 98 630 122 C655 120 660 150 635 152 L560 152 C535 150 538 128 560 130',
-  'M60 735 C62 700 66 670 58 640 C75 655 80 640 72 618 C62 600 45 612 50 630 C35 632 38 652 55 648',
-  'M620 728 C622 700 628 690 640 676 C636 698 632 712 630 728 C638 710 650 700 664 696',
-  'M200 730 C205 716 214 706 226 712 C240 700 252 716 248 730',
-  'M300 560 C330 575 360 580 390 574 C360 590 330 592 304 584',
-];
-/** Le n-ième trait du dessin, en points de 0 à 1 sur la feuille (700 x 800). */
-export function ligne(n) {
-  const d = CHAT[n % CHAT.length];
-  const nb = d.replace(/M(?=[^M]*$)/, (m, i) => (i === 0 ? 'M' : 'L')).match(/[MLC][^MLC]*/g);
-  const pts = [];
-  let [x, y] = [0, 0];
-  for (const c of nb) {
-    const v = c.slice(1).trim().split(/[\s,]+/).map(Number);
-    if (c[0] !== 'C') for (let i = 0; i < v.length; i += 2) { [x, y] = [v[i], v[i + 1]]; pts.push([x, y]); }
-    else for (let i = 0; i < v.length; i += 6) {
-      const [a, b, e, f, g, h] = v.slice(i, i + 6);
-      for (let k = 1; k <= 9; k++) { const t = k / 9, u = 1 - t; pts.push([u ** 3 * x + 3 * u * u * t * a + 3 * u * t * t * e + t ** 3 * g, u ** 3 * y + 3 * u * u * t * b + 3 * u * t * t * f + t ** 3 * h]); }
-      [x, y] = [g, h];
+const MOTS = ['une vieille chaussette', 'dormir', 'le chat du voisin', 'des pâtes', 'mon téléphone, évidemment', 'rien du tout', 'un parapluie cassé et trois biscuits mous', 'ma sœur', 'le dimanche', 'beaucoup trop de café', 'un hamster', 'la télécommande'];
+let depose = 0;
+/** Remplit le formulaire ouvert, comme un vrai joueur. Rend la question lue et la réponse donnée. */
+export async function repondre(p, { vue = null, nom = '', clavier = false } = {}) {
+  await p.waitForSelector('.a-remplir .question');
+  const question = (await p.locator('.a-remplir .question').innerText()).trim();
+  const forme = await p.evaluate(() => (document.querySelector('.a-remplir .notes') ? 'note' : document.querySelector('.a-remplir .gens') ? 'personne' : document.querySelector('.a-remplir .nombre') ? 'nombre' : 'texte'));
+  let reponse;
+  ko(await p.locator('.mains .bouton.ticket').isDisabled(), `${nom} : on ne dépose pas un formulaire vide`);
+  if (forme === 'texte' || forme === 'nombre') {
+    reponse = forme === 'texte' ? MOTS[depose % MOTS.length] : String([3, 12, 45, 200, 7, 1500][depose % 6]);
+    const champ = p.locator('.ligne-reponse input');
+    ko(await champ.evaluate((e) => e === document.activeElement), `${nom} : le champ est prêt, sans le toucher`);
+    if (vue) await vue(`remplir-${forme}`, { contraste: true });
+    await champ.pressSequentially(reponse, { delay: 4 });
+    if (p.doigt) await auDessusDuClavier(p, vue, forme);
+  } else {
+    if (vue) await vue(`remplir-${forme}`, { contraste: true });
+    const l = p.locator(forme === 'note' ? '.notes button' : '.gens button');
+    const i = (depose * 3 + 1) % (await l.count());
+    reponse = nu(await l.nth(i).innerText());
+    await p.tape(l.nth(i));
+    ko((await l.nth(i).getAttribute('aria-checked')) === 'true', `${nom} : ${reponse} est coché`);
+  }
+  depose++;
+  if (vue) await vue(`rempli-${forme}`);
+  if (clavier) { await p.waitForTimeout(500); await p.keyboard.press('Enter'); }
+  else await p.tape('.mains .bouton.ticket:not(:disabled)');
+  return { question, forme, reponse };
+}
+const claviersVus = new Set();
+/** Clavier sorti : la question, la ligne et le ticket se voient en entier, ensemble. */
+async function auDessusDuClavier(p, vue, forme) {
+  const h = CLAVIERS[p.taille.replace('t', '')];
+  if (!h) return;
+  await p.evaluate((n) => window.__clavier(n), h);
+  await p.waitForTimeout(120);
+  const r = await p.evaluate((h) => {
+    const sort = [];
+    const boites = ['.a-remplir .question', '.a-remplir .ligne-reponse input', '.mains .bouton.ticket'].map((s) => [s, document.querySelector(s).getBoundingClientRect()]);
+    for (const [s, b] of boites) if (b.top < 0 || b.bottom > h + 0.5) sort.push(`${s} ${Math.round(b.top)} à ${Math.round(b.bottom)} pour ${h}`);
+    for (let i = 0; i < 3; i++) for (let k = i + 1; k < 3; k++) { const [a, b] = [boites[i][1], boites[k][1]]; if (a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2) sort.push(`${boites[i][0]} sur ${boites[k][0]}`); }
+    return sort;
+  }, h);
+  const q = await p.locator('.a-remplir .question').innerText();
+  ko(r.length === 0, `clavier sorti (${h} px) : question de ${q.length} lettres, ligne et ticket visibles${r.map((x) => `\n    ${x}`).join('')}`);
+  const cle = `${p.taille}${forme}`;
+  if (vue && (!claviersVus.has(cle) || r.length)) {
+    claviersVus.add(cle);
+    const x = `${VUES}clavier-${p.taille}-${forme}${r.length ? '-rate' : ''}.png`;
+    await p.screenshot({ path: x, clip: { x: 0, y: 0, width: p.viewportSize().width, height: h } });
+  }
+  await p.evaluate(() => window.__clavier(0));
+  await p.waitForTimeout(80);
+}
+
+/** Pose les tampons sur les prénoms voulus d'abord, autant qu'il en faut. */
+export async function voter(p, dAbord, { max = 9 } = {}) {
+  const noms = await p.locator('button.dossier .nom').allInnerTexts();
+  const ordre = [...noms].sort((a, z) => dAbord.includes(z) - dAbord.includes(a));
+  const libre = /Autant de tampons/.test(await p.locator('.consigne').innerText());
+  if (libre) for (const q of ordre.filter((x) => dAbord.includes(x)).slice(0, max)) await p.tape(p.locator('button.dossier', { has: p.locator('.nom', { hasText: new RegExp(`^${q}$`) }) }));
+  else
+    for (const q of ordre) {
+      if (await p.locator('.mains .bouton.ticket').isEnabled()) break;
+      await p.tape(p.locator('button.dossier', { has: p.locator('.nom', { hasText: new RegExp(`^${q}$`) }) }));
+    }
+  return noms;
+}
+
+/** Le bilan : les deux feuilles coïncident, puis se séparent. Rend ce qu'on y lit. */
+export async function lireBilan(p, vue, numero) {
+  if (vue) {
+    await p.waitForSelector('.comparaison[data-temps="1"],.comparaison[data-seul]', { timeout: 6000 }).catch(() => null);
+    await p.waitForTimeout(820);
+    const ecart = await p.evaluate(() => {
+      if (document.querySelector('.comparaison')?.dataset.temps !== '1') return null;
+      const [v, r] = ['.vert', '.rose'].map((s) => document.querySelector(`.comparaison ${s}`).getBoundingClientRect());
+      return Math.max(Math.abs(v.top - r.top), Math.abs(v.left - r.left), Math.abs(v.height - r.height));
+    });
+    if (ecart !== null) {
+      ko(ecart < 1.2, `les deux formulaires se superposent (écart ${ecart.toFixed(1)} px)`);
+      await vue(`superpose-${numero}`, { attente: 0 });
     }
   }
-  return pts.map(([a, b]) => [a / 700, b / 800]);
-}
-/** Là où le doigt doit être pour que la mine tombe au bon endroit. */
-const main = (p, r, [x, y]) => {
-  const X = r.x + x * r.width, Y = r.y + y * r.height;
-  if (!p.doigt || p.sansDecalage) return [X, Y];
-  const bas = r.y + r.height;
-  return [X, Y + 42 <= bas - 130 ? Y + 42 : (Y + (42 * bas) / 130) / (1 + 42 / 130)];
-};
-export async function tracer(p, pts, { lacher = true, pas = 0, milieu = null } = {}) {
-  const r = await p.locator('.feuille').first().boundingBox();
-  await p.bas(...main(p, r, pts[0]));
-  for (let i = 1; i < pts.length; i++) {
-    await p.va(...main(p, r, pts[i]));
-    if (pas) await p.waitForTimeout(pas);
-    if (milieu && i === Math.floor(pts.length / 2)) await milieu();
-  }
-  if (lacher) await p.haut();
-  // Personne n'appuie sur un bouton un dixième de seconde après avoir levé le crayon.
-  await p.waitForTimeout(lacher && p.doigt ? 350 : 50);
-}
-/** Maintient l'addition, lit, relâche, et vérifie que rien ne reste dans la page. */
-export async function lire(p, avant = null) {
-  const r = await p.locator('.addition-prise').first().boundingBox();
-  await p.bas(r.x + r.width / 2, r.y + r.height / 2);
-  await p.waitForSelector('.addition-dedans', { timeout: 5000 });
-  await p.waitForTimeout(180);
-  const mot = (await p.locator('.addition-mot').innerText()).trim();
-  const note = (await p.locator('.addition-note').innerText()).trim();
-  // Ouverte, l'addition se lit en entier : ni sous la barre, ni hors de l'écran.
-  const lisible = await p.evaluate(() => [...document.querySelectorAll('.addition-dedans p')].filter((e) => e.checkVisibility()).every((e) => { const b = e.getBoundingClientRect(); return [b.top + 2, b.bottom - 2].every((y) => [b.left + 2, b.right - 2].every((x) => { const q = document.elementFromPoint(x, y); return !!q?.closest('.addition-dedans'); })); }));
-  exige(lisible, 'l’addition ouverte est cachée en partie');
-  if (avant) await avant();
-  await p.haut();
-  await p.waitForFunction(() => !document.querySelector('.addition-dedans'), null, { timeout: 5000 });
-  const traitre = mot === 'Tu es le traître';
-  const page = await p.evaluate(() => document.body.outerHTML);
-  exige(!page.includes('addition-mot') && (traitre || !page.includes(`>${mot}<`)), 'le secret reste dans la page une fois l’addition refermée');
-  return { traitre, mot: traitre ? null : mot, note };
+  await p.waitForSelector('.comparaison[data-temps="3"]', { timeout: 9000 });
+  if (vue) await vue(`bilan-${numero}`, { attente: 1000, contraste: true });
+  return p.evaluate(() => {
+    const lis = (s) => document.querySelector(s)?.innerText ?? null;
+    return { verte: lis('.comparaison .vert .question'), rose: lis('.comparaison .rose .question'), imposteurs: [...document.querySelectorAll('.dossier[data-imposteur] .nom')].map((e) => e.innerText) };
+  });
 }
 
 // ─── Mesurer ce qu'on voit ───────────────────────────────────────────────────
 export const mesure = (p) => p.evaluate(() => {
   const W = innerWidth, H = innerHeight, doigt = matchMedia('(pointer: coarse)').matches, mini = W >= 1000 && !doigt ? 16 : 14;
-  const vis = (e) => { if (!e.checkVisibility({ contentVisibilityAuto: true })) return false; for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.05 || s.clipPath === 'inset(50%)') return false; } return true; };
+  const vis = (e) => { if (!e.checkVisibility()) return false; for (let x = e; x; x = x.parentElement) { const s = getComputedStyle(x); if (s.visibility === 'hidden' || s.display === 'none' || +s.opacity < 0.05 || s.clipPath === 'inset(50%)') return false; } return true; };
   const nom = (e) => (e.getAttribute('aria-label') || e.innerText || e.getAttribute('class') || e.tagName).trim().replace(/\s+/g, ' ').slice(0, 34);
   const modale = [...document.querySelectorAll('[role=dialog]')].filter(vis).pop();
   const r = { debord: [], petit: [], cible: [], dehors: [], couvert: [], coupe: [] };
   if (document.documentElement.scrollWidth > W) r.debord.push(`largeur +${document.documentElement.scrollWidth - W}`);
-  if (document.querySelector('.table,.accueil') && document.documentElement.scrollHeight > H + 1) r.debord.push(`hauteur +${document.documentElement.scrollHeight - H}`);
-  const table = document.querySelector('.table'), defile = table && table.scrollHeight > table.clientHeight + 2;
+  const fixe = document.querySelector(`.table${matchMedia('(min-width: 1000px)').matches ? ',.accueil' : ''}`);
+  if (fixe && document.documentElement.scrollHeight > H + 1) r.debord.push(`hauteur +${document.documentElement.scrollHeight - H}`);
   const w = document.createTreeWalker(document.body, 4);
   while (w.nextNode()) { const e = w.currentNode.parentElement; if (!w.currentNode.data.trim() || e.closest('script,style') || !vis(e)) continue; const f = parseFloat(getComputedStyle(e).fontSize); if (f < mini - 0.05) r.petit.push(`${w.currentNode.data.trim().slice(0, 24)} ${f.toFixed(1)}`); }
+  // Les consignes se lisent à bout de bras.
+  for (const e of document.querySelectorAll('.consigne h1,.question,.bouton.ticket')) if (vis(e) && parseFloat(getComputedStyle(e).fontSize) < 16.5) r.petit.push(`consigne ${nom(e)} ${getComputedStyle(e).fontSize}`);
   for (const e of document.querySelectorAll('button,a,input,summary')) {
     if (/radio|checkbox/.test(e.type) ? !vis(e.closest('label')) : !vis(e)) continue;
     if (modale && !modale.contains(e)) continue;
     const z = /radio|checkbox/.test(e.type) ? e.closest('label') : e, b = z.getBoundingClientRect();
     if (b.width < 2) continue;
-    // Au bilan d'un petit téléphone, les souvenirs sont en bas de la page : on y descend, puis on juge.
-    if (defile && e.closest('.souvenirs')) {
-      const avant = table.scrollTop;
-      e.scrollIntoView({ block: 'center' });
-      const c = z.getBoundingClientRect(), q = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
-      if (!q || !z.contains(q)) r.dehors.push(`${nom(e)} (même en descendant)`);
-      table.scrollTop = avant;
-      continue;
-    }
     if (doigt && (b.width < 43.5 || b.height < 43.5)) r.cible.push(`${nom(e)} ${Math.round(b.width)}x${Math.round(b.height)}`);
     if (b.left < -1 || b.right > W + 1) r.dehors.push(nom(e));
-    if (e.closest('.table,.accueil') && (b.top < -1 || b.bottom > H + 1) && !(e.closest('.convives') && document.querySelector('[data-phase=bilan],[data-phase=vote],[data-phase=depouillement]'))) r.dehors.push(`${nom(e)} (${Math.round(b.bottom)} sur ${H})`);
+    if (fixe?.contains(e) && (b.top < -1 || b.bottom > H + 1)) r.dehors.push(`${nom(e)} (${Math.round(b.bottom)} sur ${H})`);
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
-    if (x > 0 && x < W && y > 0 && y < H) { const q = document.elementFromPoint(x, y); if (q && !(defile && e.closest('.convives,.cote-addition') && q.closest('.mains,.barre')) && !z.contains(q) && !q.contains(z) && !q.closest('.depart') && !e.closest('.carte-dedans,.feuillet-corps')) r.couvert.push(`${nom(e)} < ${nom(q)}`); }
+    if (x > 0 && x < W && y > 0 && y < H) { const q = document.elementFromPoint(x, y); if (q && !z.contains(q) && !q.contains(z) && !q.closest('.depart') && !e.closest('.feuillet-corps')) r.couvert.push(`${nom(e)} < ${nom(q)}`); }
   }
-  for (const e of document.querySelectorAll('.consigne h1,.consigne p,.bouton-corps,.nom,.nom > span,.etui p,.addition-mot,.mot-revele strong,.code')) {
-    if (!vis(e)) continue; const b = e.getBoundingClientRect();
-    if (e.scrollWidth > e.clientWidth + 2 && e.clientWidth) r.coupe.push(`${nom(e)} +${e.scrollWidth - e.clientWidth}`);
+  for (const e of document.querySelectorAll('.consigne h1,.consigne p,.bouton,.nom,.question,.question > *,.code,.verdict,.chemise p,.fiche .ecrit,.ecrit,.titre h1,.titre p')) {
+    if (!vis(e) || (modale && !modale.contains(e))) continue; const b = e.getBoundingClientRect();
+    const temps = e.closest('.comparaison')?.dataset.temps;
+    if (temps && temps !== '3') continue;
+    if (e.clientWidth && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline') r.coupe.push(`${nom(e)} +${e.scrollWidth - e.clientWidth} en largeur`);
+    if (e.matches('.ecrit') && e.scrollHeight > e.clientHeight + 4) r.coupe.push(`${nom(e)} +${e.scrollHeight - e.clientHeight} en hauteur`);
     if (b.left < -1 || b.right > W + 1) r.coupe.push(`${nom(e)} sort de l’écran`);
   }
-  // Aucun mot de la réserve ne se coupe en plein milieu : on essaie les plus larges à la place du vrai.
-  const LARGES = ['Hammam', 'Tramway', 'Mammouth', 'Bonhomme de neige', 'Hamburger', 'Embouchure', 'Supermarché', 'Pamplemousse', 'Voiture télécommandée', 'Téléchargement', 'Gâteau d’anniversaire', 'Débroussailleuse', 'Pierre-feuille-ciseaux'];
-  for (const e of document.querySelectorAll('.addition-mot[data-ampleur],.mot-revele strong')) {
-    if (!vis(e)) continue;
-    const t = e.firstChild, vrai = t.data, style = e.getAttribute('style'), taille = e.dataset.ampleur;
-    for (const mot of [vrai, ...LARGES]) {
-      const bout = Math.max(...mot.split(/[ -]/).map((x) => x.length));
-      t.data = mot; e.style.setProperty('--l', bout); e.style.setProperty('--n', mot.length);
-      e.dataset.ampleur = bout > 11 ? 'long' : bout > 8 || mot.length > 13 ? 'moyen' : 'court';
-      for (const m of mot.matchAll(/[^ -]+/g)) { const g = document.createRange(); g.setStart(t, m.index); g.setEnd(t, m.index + m[0].length); if (new Set([...g.getClientRects()].map((x) => Math.round(x.top))).size > 1) r.coupe.push(`« ${mot} » en plein mot`); }
-      if (parseFloat(getComputedStyle(e).fontSize) < mini) r.petit.push(`${mot} ${getComputedStyle(e).fontSize}`);
-    }
-    t.data = vrai; e.setAttribute('style', style); e.dataset.ampleur = taille;
-  }
-  // Rien ne doit se poser sur la feuille ni sur un autre convive.
-  const f = document.querySelector('.table .feuille')?.getBoundingClientRect();
-  if (f) {
-    const cote = Math.round(f.width);
-    if (f.left < -1 || f.right > W + 1 || (!defile && f.bottom > H + 1)) r.dehors.push('la feuille');
-    const pieces = [...document.querySelectorAll('.convive .assiette,.convive .nom,.cote-addition > *,.mains > *,.consigne')].filter((e) => vis(e) && e.getBoundingClientRect().width > 1);
-    const rect = (e) => e.getBoundingClientRect();
-    const croise = (a, b, m = 3) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
-    for (const e of pieces) if (!(defile && e.closest('.mains,.barre')) && croise(rect(e), f)) r.couvert.push(`${nom(e)} sur la feuille`);
+  // Rien ne se pose sur autre chose.
+  const table = document.querySelector('.table');
+  if (table && !modale && !['0', '1', '2'].includes(document.querySelector('.comparaison')?.dataset.temps)) {
+    const pieces = [...table.querySelectorAll('.barre .rond,.barre-fin > *,.consigne h1,.consigne p,.centre .formulaire,.centre .chemise,.dossier .onglet,.dossier .fiche,.mains > *')].filter((e) => vis(e) && e.getBoundingClientRect().width > 1);
+    const boite = (e) => e.getBoundingClientRect();
+    const croise = (a, b, m = 5) => a.left < b.right - m && b.left < a.right - m && a.top < b.bottom - m && b.top < a.bottom - m;
+    for (const e of pieces) { const b = boite(e); if (b.top < -1 || b.bottom > H + 1 || b.left < -2 || b.right > W + 2) r.dehors.push(`${nom(e)} (${Math.round(b.top)} à ${Math.round(b.bottom)} sur ${H})`); }
     for (let i = 0; i < pieces.length; i++) for (let k = i + 1; k < pieces.length; k++) {
-      const [a, b] = [pieces[i], pieces[k]]; if (a.closest('.convive') && a.closest('.convive') === b.closest('.convive')) continue;
-      if (defile && (a.closest('.mains') || b.closest('.mains'))) continue;
-      if (croise(rect(a), rect(b))) r.couvert.push(`${nom(a)} et ${nom(b)}`);
+      const [a, b] = [pieces[i], pieces[k]];
+      if (a.contains(b) || b.contains(a) || (a.closest('.dossier') && a.closest('.dossier') === b.closest('.dossier'))) continue;
+      if (croise(boite(a), boite(b))) r.couvert.push(`${nom(a)} et ${nom(b)}`);
     }
-    r.feuille = [`${cote}x${Math.round(f.height)}`, Math.round(f.top + table.scrollTop)];
+    // Une feuille qui dépasse du sous-main.
+    const s = table.querySelector('.sousmain').getBoundingClientRect(), c = table.querySelector('.centre > *')?.getBoundingClientRect();
+    if (c && c.bottom > s.bottom + 1) r.dehors.push(`le formulaire dépasse du sous-main de ${Math.round(c.bottom - s.bottom)}`);
   }
   return r;
 });
@@ -224,24 +238,19 @@ export const mesure = (p) => p.evaluate(() => {
 export function album(p, prefixe) {
   const f = [];
   const vues = new Map();
-  const vue = async (n, { attente = 350, contraste = false, une = true } = {}) => {
-    if (une && vues.has(n)) return;
+  const vue = async (n, { attente = 350, contraste = false } = {}) => {
+    if (vues.has(n)) return;
     vues.set(n, 1);
     await p.waitForTimeout(attente);
     const x = `${VUES}${prefixe}-${String(f.length + 1).padStart(2, '0')}-${n}.png`;
     await p.screenshot({ path: x });
     f.push(x);
-    const { feuille, ...m } = await mesure(p);
-    if (feuille) (vue.feuilles[feuille.join(' à ')] ??= []).push(n);
-    const l = Object.entries(m).filter(([, v]) => v.length).map(([k, v]) => `${k} : ${[...new Set(v)].join(' | ')}`);
+    const l = Object.entries(await mesure(p)).filter(([, v]) => v.length).map(([k, v]) => `${k} : ${[...new Set(v)].join(' | ')}`);
     if (contraste) for (const o of await lisible(p)) if (o.k < 4.45 && !o.inactif) l.push(`pâle : ${o.t} ${o.k}`);
-    ko(l.length === 0, `${prefixe} ${n}${feuille ? ` (feuille ${feuille[0]})` : ''}${l.map((y) => '\n    ' + y).join('')}`);
+    ko(l.length === 0, `${prefixe} ${n}${l.map((y) => '\n    ' + y).join('')}`);
   };
   vue.fichiers = f;
-  vue.feuilles = {};
-  /** Le dessin garde sa taille et sa place d'un bout à l'autre. */
-  vue.stable = () => { const t = Object.entries(vue.feuilles); const k = t.map(([x]) => x.match(/\d+/g).map(Number)); if (k.every((x) => x.every((v, i) => Math.abs(v - k[0][i]) <= 1))) t.length = Math.min(1, t.length); ko(t.length === 1, `la feuille ne bouge pas : ${t.map(([k, v]) => `${k}${t.length > 1 ? ` (${v.slice(0, 4).join(', ')})` : ''}`).join(' ; ')}`); };
-  vue.erreurs = () => { for (const e of p.err.splice(0)) console.log(`KO ${e}`); };
+  vue.erreurs = () => { for (const e of p.err.splice(0)) ko(false, e.startsWith('EXC') ? e : `EXC ${e}`); };
   return vue;
 }
 export async function planche(fichiers, sortie, h = 844, parLigne = 6) {
@@ -259,3 +268,5 @@ export async function planche(fichiers, sortie, h = 844, parLigne = 6) {
   }
   if (comp.length) await sharp({ create: { width: W, height: y, channels: 3, background: '#444' } }).composite(comp).jpeg({ quality: 84 }).toFile(`${VUES}${sortie}.jpg`);
 }
+/** Debout : grandes vignettes, neuf par ligne. Couché ou à l'ordinateur : quatre. */
+export const planchePour = (t, fichiers, sortie) => (auDoigt(t) && taille(t)[1] > taille(t)[0] ? planche(fichiers, sortie, 844, 8) : planche(fichiers, sortie, 560, 4));
