@@ -279,7 +279,7 @@ export function Table(props: TableProps) {
     );
   } else if (phase === 'reponse') {
     centre = (
-      <Formulaire className="depose" entete={<span>{`Question ${vue.manche}`}</span>}>
+      <Formulaire className="deposee" entete={<span>{`Question ${vue.manche}`}</span>}>
         {vue.moi ? (
           <>
             <p className="petit">Ta réponse</p>
