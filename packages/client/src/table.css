@@ -1089,6 +1089,13 @@ button.rond svg {
     display: none;
   }
 }
+/* Douze prénoms à montrer sur un tout petit écran : l'en-tête leur laisse sa place. */
+@container feuille (max-height: 26rem) {
+  .a-remplir header:has(+ .corps .gens[data-n='beaucoup']),
+  .corps:has(.gens[data-n='beaucoup']) .identite {
+    display: none;
+  }
+}
 @container feuille (max-height: 21rem) {
   .identite {
     display: none;
