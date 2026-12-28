@@ -2,7 +2,7 @@
   "name": "questom",
   "private": true,
   "version": "0.1.0",
-  "description": "Questom — un dessin à plusieurs, une ligne chacun, et un traître qui n'a pas le mot",
+  "description": "Questom : tout le monde répond à la même question, sauf une personne qui ne le sait pas",
   "type": "module",
   "workspaces": [
     "packages/engine",
