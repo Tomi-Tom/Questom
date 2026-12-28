@@ -153,7 +153,10 @@ export async function voter(p, dAbord, { max = 9 } = {}) {
   const noms = await p.locator('button.dossier .nom').allInnerTexts();
   const ordre = [...noms].sort((a, z) => dAbord.includes(z) - dAbord.includes(a));
   const libre = /Autant de tampons/.test(await p.locator('.consigne').innerText());
-  if (libre) for (const q of ordre.filter((x) => dAbord.includes(x)).slice(0, max)) await p.tape(p.locator('button.dossier', { has: p.locator('.nom', { hasText: new RegExp(`^${q}$`) }) }));
+  // Le seul imposteur, c'est celui qui vote : il accuse quelqu'un d'autre, sauf si l'on peut n'accuser personne.
+  const vises = ordre.filter((x) => dAbord.includes(x)).slice(0, max);
+  if (libre && vises.length === 0 && (await p.locator('.mains .bouton.ticket').isDisabled())) vises.push(ordre[0]);
+  if (libre) for (const q of vises) await p.tape(p.locator('button.dossier', { has: p.locator('.nom', { hasText: new RegExp(`^${q}$`) }) }));
   else
     for (const q of ordre) {
       if (await p.locator('.mains .bouton.ticket').isEnabled()) break;
@@ -214,7 +217,7 @@ export const mesure = (p) => p.evaluate(() => {
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     if (x > 0 && x < W && y > 0 && y < H) { const q = document.elementFromPoint(x, y); if (q && !z.contains(q) && !q.contains(z) && !q.closest('.depart') && !e.closest('.feuillet-corps')) r.couvert.push(`${nom(e)} < ${nom(q)}`); }
   }
-  for (const e of document.querySelectorAll('.consigne h1,.consigne p,.bouton,.nom,.question,.question > *,.code,.verdict,.chemise p,.fiche .ecrit,.titre p')) {
+  for (const e of document.querySelectorAll('.consigne h1,.consigne p,.bouton,.nom,.question,.question > *,.code,.verdict,.chemise p,.fiche .ecrit,.jeton,.titre p')) {
     if (!vis(e) || (modale && !modale.contains(e))) continue; const b = e.getBoundingClientRect();
     const temps = e.closest('.comparaison')?.dataset.temps;
     if (temps && temps !== '3') continue;
@@ -236,9 +239,11 @@ export const mesure = (p) => p.evaluate(() => {
       if (a.contains(b) || b.contains(a) || (a.closest('.dossier') && a.closest('.dossier') === b.closest('.dossier'))) continue;
       if (croise(boite(a), boite(b))) r.couvert.push(`${nom(a)} et ${nom(b)}`);
     }
-    // Une feuille qui dépasse du sous-main.
-    const s = table.querySelector('.sousmain').getBoundingClientRect(), c = table.querySelector('.centre > *')?.getBoundingClientRect();
-    if (c && c.bottom > s.bottom + 1) r.dehors.push(`le formulaire dépasse du sous-main de ${Math.round(c.bottom - s.bottom)}`);
+    // Une feuille trop petite pour ce qu'elle porte : rien ne dépasse en bas, ni sous la plaque.
+    const f = table.querySelector('.centre > .formulaire'), c = f?.getBoundingClientRect();
+    if (f) for (const e of f.querySelectorAll('.question,.ligne-reponse,.notes button,.gens button,.pied,.service,.ecrit,.verso-tampon')) { if (!vis(e)) continue; const b = e.getBoundingClientRect(); if (b.bottom > c.bottom - 2 || b.top < c.top || b.right > c.right || b.left < c.left) r.dehors.push(`${nom(e)} sort de la feuille (${Math.round(b.bottom - c.bottom)} px)`); }
+    const suite = [...(f?.querySelectorAll('header,.identite,.question,.ligne-reponse,.notes,.gens,.pied') ?? [])].filter(vis).map((e) => [nom(e), e.getBoundingClientRect()]);
+    for (let i = 1; i < suite.length; i++) if (suite[i][1].top < suite[i - 1][1].bottom - 6) r.couvert.push(`${suite[i - 1][0]} et ${suite[i][0]}`);
   }
   return r;
 });

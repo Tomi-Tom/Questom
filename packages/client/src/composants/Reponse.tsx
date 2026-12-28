@@ -1,7 +1,8 @@
 /** De quoi répondre, selon la question : une ligne à écrire, un nombre, quelqu'un, une note. */
 import { NOTE_MAX, REPONSE_MAX, NOMBRE_MAX, nettoyer, type Forme, type Joueur, type Valeur } from '@questom/engine';
-import type { FormEvent, Ref } from 'react';
+import type { CSSProperties, FormEvent, Ref } from 'react';
 
+import { signe } from '../lib/signes.js';
 import { Signe } from './Signe.js';
 
 export const remplie = (v: Valeur): v is string | number => (typeof v === 'string' ? nettoyer(v, REPONSE_MAX) !== '' : v !== null);
@@ -62,7 +63,7 @@ export function Reponse({ forme, unite, valeur, surValeur, surValider, joueurs, 
   return (
     <div className="gens" role="radiogroup" aria-label="Quelqu’un de la table" data-n={joueurs.length > 8 ? 'beaucoup' : 'peu'}>
       {joueurs.map((j) => (
-        <button key={j.id} type="button" role="radio" aria-checked={valeur === j.id} disabled={bloque} onClick={() => surValeur(j.id)}>
+        <button key={j.id} style={{ '--teinte': signe(j.signe).couleur } as CSSProperties} type="button" role="radio" aria-checked={valeur === j.id} disabled={bloque} onClick={() => surValeur(j.id)}>
           <Signe s={j.signe} />
           <span>{j.nom}</span>
         </button>

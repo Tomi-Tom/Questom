@@ -2,12 +2,12 @@
 import { BoutonSon } from '@tombp/arcade';
 import type { ReactNode } from 'react';
 
-import { Decor } from './Decor.js';
+import { Lieu } from './Lieu.js';
 
 export function Cadre({ className = '', surRetour, retour = 'Retour', gauche, children }: { className?: string; surRetour?: () => void; retour?: string; gauche?: ReactNode; children: ReactNode }) {
   return (
     <div className={`ecran ${className}`}>
-      <Decor />
+      <Lieu />
       <header className="barre-simple">
         {gauche ?? (
           <button type="button" className="retour" onClick={surRetour}>

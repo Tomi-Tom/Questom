@@ -51,8 +51,8 @@ describe('un seul appareil', () => {
       for (const autre of versions(p).filter((q) => q !== miennes)) expect(page()).not.toContain(autre);
       expect(page()).not.toMatch(/tuesl’imposteur/i);
       expect(ticket().disabled).toBe(true);
-      const copie = document.querySelector('.sousmain')!.cloneNode(true) as HTMLElement;
-      copie.querySelectorAll('.question, h1').forEach((e) => e.remove());
+      const copie = document.querySelector('.table')!.cloneNode(true) as HTMLElement;
+      copie.querySelectorAll('.question, h1, .identite, .dossiers').forEach((e) => e.remove());
       allures.add(copie.innerHTML);
       remplir(`réponse${i}`);
       fireEvent.click(ticket());

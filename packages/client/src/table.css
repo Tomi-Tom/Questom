@@ -1,32 +1,32 @@
 /*
- * Pendant la partie. Debout : le sous-main en haut avec le formulaire, les dossiers dessous, le
- * ticket sous le pouce. Couché : le sous-main à gauche. À l'ordinateur : le sous-main au milieu,
- * les dossiers de part et d'autre.
+ * Pendant la partie, tout se passe au guichet. En haut la vitre, avec la consigne sur sa plaque ;
+ * dessous le comptoir : la feuille qui sort de la fente, les dossiers posés devant, le ticket.
  */
 .table {
+  --trou: #6b8f80;
   display: flex;
   flex-direction: column;
   overflow: clip;
 }
-.table .decor {
-  display: none;
-}
-.sousmain {
-  --trou: var(--sousmain);
+.devanture {
   position: relative;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: calc(0.4rem + env(safe-area-inset-top)) 0.7rem 0.9rem;
-  background: var(--sousmain);
-  box-shadow: 0 4px 0 var(--sousmain-bord);
-  color: #fff;
-}
-.barre {
+  z-index: 3;
+  flex: none;
   display: flex;
   align-items: flex-start;
-  gap: 0.6rem;
+  min-height: 10rem;
+  padding-bottom: 1.25rem;
+  box-shadow: 0 0.5rem 0.8rem rgb(20 38 30 / 0.4);
+}
+.barre {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.6rem 0;
 }
 .rond {
   display: grid;
@@ -34,12 +34,13 @@
 button.rond {
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   padding: 0;
   border: 2px solid var(--encre);
-  border-radius: 3px;
+  border-radius: 0.25rem;
   background: var(--feuille);
+  box-shadow: 0 3px 0 rgb(20 14 40 / 0.55);
 }
 button.rond svg {
   width: 1.5rem;
@@ -48,23 +49,31 @@ button.rond svg {
   stroke-width: 2.6;
   stroke-linecap: round;
 }
+/* La plaque émaillée : la consigne. */
 .consigne {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
-  align-self: center;
+  min-height: 46px;
   display: grid;
   align-content: center;
+  padding: 0.45rem 0.8rem 0.5rem;
+  border: 0.14rem solid #fff;
+  border-radius: 0.35rem;
+  outline: 0.2rem solid #2b2350;
+  outline-offset: -1px;
+  background: linear-gradient(160deg, #43377c, #2b2350 60%);
+  box-shadow: 0 0.35rem 0.6rem rgb(20 14 40 / 0.6);
+  color: #fff;
 }
 .consigne h1 {
-  font-size: 1.35rem;
-  line-height: 1.12;
+  font-size: 1.3rem;
+  line-height: 1.1;
 }
 .consigne p {
   margin-top: 0.15rem;
-  color: #d8d2f2;
+  color: #e4def9;
   font-size: 1rem;
-  line-height: 1.22;
+  line-height: 1.2;
   text-wrap: pretty;
 }
 .pastille {
@@ -86,41 +95,188 @@ button.rond svg {
   align-items: center;
   gap: 0.6rem;
 }
-/* L'afficheur du guichet. */
+.barre-fin:empty {
+  display: none;
+}
 .afficheur {
   min-width: 3.2rem;
-  padding: 0.25rem 0.55rem;
-  border: 2px solid #6b6192;
-  border-radius: 4px;
-  background: #1d1a26;
+  padding: 0.35rem 0.5rem;
+  border: 0.18rem solid #59607a;
+  border-radius: 0.3rem;
+  background: linear-gradient(#17131f, #262033);
+  box-shadow: 0 3px 0 rgb(20 14 40 / 0.55);
   color: #ffb340;
   font-size: 1.6rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
   text-align: center;
+  text-shadow: 0 0 0.35em rgb(255 150 30 / 0.7);
 }
 .afficheur[data-presse] {
-  color: #ff6b57;
+  color: #ff7a66;
 }
+
+/* ─── La feuille sort de la fente ─── */
 .centre {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  padding: 0 1rem 0.6rem 0.7rem;
 }
 .centre > * {
-  animation: arrive 0.24s ease-out;
+  grid-area: 1 / 1;
+}
+@keyframes sort {
+  from {
+    transform: translateY(-104%) rotate(1.4deg);
+  }
+  70% {
+    transform: translateY(1.5%) rotate(-0.3deg);
+  }
+}
+.centre > .formulaire {
+  animation: sort 0.5s cubic-bezier(0.2, 0.75, 0.35, 1);
+}
+.centre > .chemise {
+  animation: arrive 0.26s ease-out;
+}
+.centre .formulaire:not(.vert, .rose) {
+  background-color: var(--feuille);
+  box-shadow: var(--liasse);
+}
+.envol {
+  z-index: 3;
+  margin: 0;
+  border: 1px solid #c9c4da;
+  background: linear-gradient(transparent 49.6%, rgb(42 33 80 / 0.12) 50%, transparent 50.8%), var(--feuille);
+  opacity: 0;
+  pointer-events: none;
+}
+/* Le pli du courrier, au milieu. */
+.entiere {
+  display: flex;
+  flex-direction: column;
+  background-image:
+    linear-gradient(transparent calc(50% - 0.7rem), rgb(42 33 80 / 0.075) 50%, rgb(255 255 255 / 0.7) calc(50% + 1px), transparent calc(50% + 0.8rem)),
+    radial-gradient(circle at center, var(--trou) 0 0.235rem, transparent 0.27rem), radial-gradient(circle at center, var(--trou) 0 0.235rem, transparent 0.27rem),
+    linear-gradient(90deg, transparent calc(var(--bande) - 1px), rgb(42 33 80 / 0.2) 0 var(--bande), transparent 0 calc(100% - var(--bande)), rgb(42 33 80 / 0.2) 0 calc(100% - var(--bande) + 1px), transparent 0);
+  background-position:
+    0 0,
+    0 0.4rem,
+    100% 0.4rem,
+    0 0;
+  background-repeat: no-repeat, repeat-y, repeat-y, no-repeat;
+  background-size:
+    100% 100%,
+    var(--bande) 1.4rem,
+    var(--bande) 1.4rem,
+    100% 100%;
+}
+/* L'agrafe qui tient la liasse. */
+.entiere::before {
+  content: '';
+  position: absolute;
+  top: 0.95rem;
+  left: 0.45rem;
+  width: 1.9rem;
+  height: 0.24rem;
+  border-radius: 0.1rem;
+  background: linear-gradient(#fff, #8f98a3 45%, #596069);
+  box-shadow: 0 2px 2px rgb(42 33 80 / 0.4);
+  rotate: -38deg;
+}
+.formulaire.entiere > header {
+  align-items: center;
+  gap: 0.8rem;
+  padding-left: 0.5rem;
+}
+.service {
+  display: grid;
+  min-width: 0;
+}
+.service strong {
+  color: var(--encre);
+  font-size: 1.05rem;
+  line-height: 1.12;
+}
+.numero {
+  flex: none;
+  color: var(--rose-fonce);
+  font-size: 1.35rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.corps {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.identite {
+  margin-bottom: 0.7rem;
+  border-bottom: 2px dotted var(--encre-douce);
+  color: var(--encre-douce);
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.identite .ecrit {
+  margin-left: 0.4rem;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.pied {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.8rem;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid rgb(42 33 80 / 0.35);
+  background: repeating-linear-gradient(-45deg, rgb(42 33 80 / 0.05) 0 0.25rem, transparent 0 0.6rem);
+  color: var(--encre-douce);
+  font-size: 1rem;
+  line-height: 1.25;
+}
+.pied strong {
+  display: block;
+  font-weight: 650;
+}
+.mention::before {
+  content: '✕';
+  display: inline-grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.45em;
+  border: 2px solid var(--encre-douce);
+  color: var(--stylo);
+  font-weight: 800;
+  line-height: 0.9;
+  vertical-align: -0.1em;
+}
+.cachet {
+  flex: none;
+  width: 5rem;
+  margin: -1.6rem -0.2rem -0.9rem 0;
+  color: var(--tampon);
+  opacity: 0.82;
+  rotate: -14deg;
 }
 
 /* ─── Répondre ─── */
 .ligne-reponse {
-  margin-top: 0.7rem;
+  margin-top: 0.8rem;
 }
 .ligne-reponse input {
-  min-height: 50px;
+  min-height: 52px;
   color: var(--stylo);
   font-family: var(--main);
-  font-size: 1.6rem;
+  font-size: 1.7rem;
 }
 .ligne-reponse.nombre {
   display: grid;
@@ -141,7 +297,7 @@ button.rond svg {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: 0.25rem;
-  margin: 0.8rem -0.7rem 0;
+  margin: 0.9rem -0.7rem 0;
 }
 @media (max-width: 350px) {
   .notes {
@@ -161,60 +317,86 @@ button.rond svg {
 .gens {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.35rem;
-  margin-top: 0.8rem;
+  gap: 0.4rem;
+  margin: 0.9rem -0.4rem 0;
 }
 .gens[data-n='beaucoup'] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* Chacun sa couleur et son signe, comme sur son dossier. */
 .gens button {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0 0.4rem;
-  font-size: 1rem;
+  gap: 0.4rem;
+  padding: 0 0.3rem 0 0;
+  overflow: hidden;
+  border-color: var(--teinte);
+  font-size: 1.05rem;
   line-height: 1.05;
   text-align: left;
 }
-/* Rien à taper : la feuille se met au milieu, sous le pouce. */
-.table[data-remplit][data-forme='poche'] .centre:has(.notes, .gens) {
-  align-content: center;
-  padding-top: 0;
+.gens .signe {
+  align-self: stretch;
+  width: 2.1rem;
+  height: auto;
+  padding: 0.35rem;
+  background: var(--teinte);
+  color: #fff;
+}
+.gens[data-n='beaucoup'] .signe {
+  width: 1.6rem;
+  padding: 0.2rem;
+}
+.gens[data-n='beaucoup'] button {
+  gap: 0.25rem;
+  font-size: 1rem;
+  font-stretch: 84%;
 }
 .gens button span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.gens[data-n='beaucoup'] .signe {
-  width: 1.1rem;
-}
-.notes [aria-checked='true'],
-.gens [aria-checked='true'] {
+.notes [aria-checked='true'] {
   border-color: var(--tampon);
   background: var(--tampon);
   box-shadow: inset 0 0 0 2px #fff;
+  color: #fff;
+}
+.gens [aria-checked='true'] {
+  background: var(--teinte);
+  outline: 3px solid var(--encre);
+  outline-offset: 1px;
   color: #fff;
 }
 .petit {
   color: var(--encre-douce);
   font-size: 1rem;
 }
-.deposee > .ecrit {
+.deposee .corps > .ecrit {
   font-size: 1.9rem;
 }
 
-/* ─── La chemise fermée, le dos de la feuille ─── */
+/* ─── La chemise de celui à qui l'on passe l'appareil ─── */
 .chemise {
   position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
-  min-height: 11rem;
-  margin-top: 1.6rem;
+  min-height: 12rem;
+  margin-top: 3.2rem;
   padding: 1rem;
-  border-radius: 0 10px 8px 8px;
-  background: linear-gradient(var(--chemise-fonce) 3px, transparent 0) 0 0.7rem no-repeat, var(--chemise);
-  box-shadow: 0 4px 0 var(--sousmain-bord);
+  border-radius: 0 0.6rem 0.4rem 0.4rem;
+  background:
+    var(--grain),
+    linear-gradient(rgb(255 255 255 / 0.35), transparent 0.5rem),
+    linear-gradient(90deg, #dcb86f, var(--chemise) 6%, #f3dcae 60%, #e2bf7c);
+  box-shadow:
+    0 0.18rem 0 #b9924b,
+    0 0.32rem 0 #fbf8ee,
+    0 0.46rem 0 #b9924b,
+    0 0.6rem 0 #fbf8ee,
+    0 0.75rem 0 #a88040,
+    0 1.4rem 1.4rem rgb(20 38 30 / 0.4);
   color: var(--encre);
 }
 .chemise-onglet {
@@ -223,46 +405,50 @@ button.rond svg {
   left: 0;
   display: grid;
   place-items: center;
-  width: 6rem;
-  height: 1.9rem;
+  width: 6.5rem;
+  height: 2.1rem;
   border-radius: 6px 12px 0 0;
   background: var(--teinte);
   color: #fff;
 }
+/* L'élastique. */
+.chemise::after {
+  content: '';
+  position: absolute;
+  inset: 0 1.3rem 0 auto;
+  width: 0.4rem;
+  background: linear-gradient(90deg, #6b1435, #b8305e 40%, #6b1435);
+  box-shadow: 2px 0 3px rgb(80 50 10 / 0.4);
+}
 .chemise p {
+  max-width: 82%;
   font-size: 2.6rem;
   font-weight: 800;
   line-height: 1.05;
   overflow-wrap: anywhere;
   text-align: center;
 }
+.chemise p[data-long] {
+  font-size: 2.1rem !important;
+}
 .chemise small {
   font-size: 1.125rem;
 }
-.verso {
-  display: grid;
-  justify-items: center;
-  gap: 0.7rem;
-  padding-block: 1.6rem 1.4rem;
+.verso .corps {
+  align-items: center;
+  gap: 0.8rem;
+  padding-block: 0.6rem;
   text-align: center;
 }
 .verso-tampon {
   padding: 0.3em 0.5em;
-  font-size: min(1.5rem, 6vw);
+  font-size: min(1.6rem, 6.4vw);
   rotate: -4deg;
 }
 .verso p {
   color: var(--encre-douce);
   font-size: 1.125rem;
   text-wrap: balance;
-}
-.commune {
-  animation: retourne 0.5s ease-out !important;
-}
-@keyframes retourne {
-  from {
-    transform: perspective(900px) rotateX(-88deg);
-  }
 }
 .tentative form {
   display: grid;
@@ -287,26 +473,35 @@ button.rond svg {
   background-color: rgb(249 192 204 / 0.6);
 }
 .comparaison {
+  --ecart: 0.8rem;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: 1fr;
-  gap: 0.6rem;
-  animation: none !important;
+  gap: var(--ecart);
 }
 .comparaison .formulaire {
-  box-shadow: none;
+  box-shadow: 0 1px 0 rgb(42 33 80 / 0.35);
+}
+.comparaison[data-temps='2'] .formulaire,
+.comparaison[data-temps='3'] .formulaire {
+  box-shadow:
+    0 1px 0 rgb(42 33 80 / 0.35),
+    0.2rem 0.5rem 0.8rem rgb(20 38 30 / 0.35);
 }
 /* Le rose multiplie le vert, comme deux carbones : l'encre commune devient noire, l'autre se brouille. */
 .comparaison .rose {
-  mix-blend-mode: multiply;
+  --recouvre: 0, calc(-100% - var(--ecart));
   transition: transform 0.75s cubic-bezier(0.3, 0.9, 0.3, 1);
 }
+.comparaison:not([data-temps='3']) .rose {
+  mix-blend-mode: multiply;
+}
 .comparaison[data-temps='0'] .rose {
-  transform: translate(105%, calc(-100% - 0.6rem)) rotate(5deg);
+  transform: translate(0, calc(-240% - var(--ecart))) rotate(4deg);
 }
 .comparaison[data-temps='1'] .rose {
-  transform: translateY(calc(-100% - 0.6rem));
+  transform: translate(var(--recouvre));
 }
 .case-mot {
   display: inline-grid;
@@ -327,12 +522,10 @@ button.rond svg {
 .comparaison .rose .case-mot strong {
   color: var(--rose-fonce);
 }
-.comparaison[data-temps='2'] .vert .case-mot,
-.comparaison[data-temps='3'] .vert .case-mot {
+.comparaison:is([data-temps='2'], [data-temps='3']) .vert .case-mot {
   background: var(--vert-vif);
 }
-.comparaison[data-temps='2'] .rose .case-mot,
-.comparaison[data-temps='3'] .rose .case-mot {
+.comparaison:is([data-temps='2'], [data-temps='3']) .rose .case-mot {
   background: var(--rose-vif);
 }
 .comparaison .verdict {
@@ -353,33 +546,43 @@ button.rond svg {
   opacity: 1;
   animation: tombe 0.34s ease-out;
 }
+.comparaison[data-temps='3'] .rose {
+  animation: encaisse 0.3s 0.16s ease-out;
+}
+@keyframes encaisse {
+  30% {
+    translate: 0 0.3rem;
+    rotate: 0.7deg;
+  }
+  65% {
+    translate: 0 -0.1rem;
+    rotate: -0.3deg;
+  }
+}
 
 /* ─── Les dossiers ─── */
-.table[data-forme='couche'][data-gens='beaucoup'] .nom {
-  font-stretch: 80%;
-}
-.table[data-forme='couche'][data-gens='beaucoup'][data-phase='bilan'] .onglet small {
-  display: none;
-}
 .dossiers {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 7.5rem);
+  grid-auto-rows: minmax(0, 7.6rem);
   align-content: center;
-  gap: 0.45rem 0.5rem;
-  padding: 0.7rem 0.7rem 0.2rem;
+  gap: 0.6rem 0.7rem;
+  padding: 0.6rem 0.9rem 0.3rem 0.8rem;
 }
 .dossiers li {
   min-width: 0;
   min-height: 0;
+  rotate: calc(var(--penche) * 0.6);
 }
 /* Un nombre impair : le dernier se met au milieu, pas dans un coin. */
-.dossiers:not(.autour) li:last-child:nth-child(odd) {
+.table:not([data-forme='table']) .dossiers li:last-child:nth-child(odd) {
   grid-column: 1 / -1;
   justify-self: center;
-  width: calc(50% - 0.25rem);
+  width: calc(50% - 0.35rem);
 }
 .dossier {
   position: relative;
@@ -394,18 +597,37 @@ button.rond svg {
   background: none;
   text-align: left;
 }
+/* Le rabat du fond, et les feuilles qui dépassent : une chemise a de l'épaisseur. */
+.dossier::before,
+.dossier::after {
+  content: '';
+  position: absolute;
+  inset: 0.75rem -0.15rem 0.3rem 0.3rem;
+  border-radius: 0.3rem 0.5rem 0.3rem 0.3rem;
+  background: linear-gradient(#c99f55, #b58a41);
+  rotate: 0.9deg;
+}
+.dossier::after {
+  inset: 1.05rem 0.05rem 0.5rem 1rem;
+  border-radius: 0.1rem;
+  background: linear-gradient(90deg, #fff, #f1ecdd);
+  box-shadow: 0 0 0 1px rgb(90 60 10 / 0.25);
+  rotate: 0.4deg;
+}
+.dossier > * {
+  z-index: 1;
+}
 .onglet {
   position: relative;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 0.3rem;
   width: fit-content;
   min-width: 55%;
   max-width: 100%;
-  padding: 0.12rem 0.55rem 0.12rem 0.4rem;
+  padding: 0.14rem 0.55rem 0.14rem 0.4rem;
   border-radius: 5px 9px 0 0;
-  background: var(--teinte);
+  background: linear-gradient(rgb(255 255 255 / 0.2), transparent 0.35rem), var(--teinte);
   color: #fff;
   font-size: 1rem;
   font-weight: 700;
@@ -423,7 +645,7 @@ button.rond svg {
 /* Un long prénom se resserre plutôt que de se couper. */
 .nom[data-long] {
   font-size: max(0.9em, 14px);
-  font-stretch: 76%;
+  font-stretch: 74%;
 }
 .onglet small {
   flex: none;
@@ -436,15 +658,23 @@ button.rond svg {
   font-variant-numeric: tabular-nums;
 }
 .fiche {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
   align-items: center;
-  padding: 0.3rem;
-  border-radius: 0 5px 5px 5px;
-  background: var(--chemise);
-  box-shadow: 0 3px 0 var(--ombre);
-  transition: background 0.4s;
+  padding: 0.35rem;
+  border-radius: 0 0.4rem 0.3rem 0.3rem;
+  background:
+    var(--grain),
+    linear-gradient(rgb(255 255 255 / 0.45), transparent 0.3rem),
+    linear-gradient(100deg, #e4c07b, #f3dcae 45%, #e6c484);
+  box-shadow:
+    0 0.12rem 0 #b9924b,
+    0 0.2rem 0 #fbf8ee,
+    0 0.3rem 0 #a88040,
+    0 0.75rem 0.8rem rgb(20 38 30 / 0.42);
+  transition: background-color 0.4s;
 }
 .fiche > :is(.ecrit, em) {
   display: grid;
@@ -453,15 +683,16 @@ button.rond svg {
   min-height: 0;
   overflow: hidden;
   padding: 0 0.5rem;
-  background: var(--feuille);
+  background: linear-gradient(#fff, #f8f7f2);
+  box-shadow: 0 1px 2px rgb(90 60 10 / 0.5);
   line-height: 1.02;
   text-align: center;
   overflow-wrap: break-word;
 }
 /* La plus grande taille qui tient : en une, deux, trois ou quatre lignes, sans couper un mot. */
 .fiche > .ecrit {
-  --large: calc(100cqw - 2 * var(--marge, 0.62rem));
-  --haut: calc(100cqh - var(--perdu, 2.1rem));
+  --large: calc(100cqw - 2 * var(--marge, 0.72rem));
+  --haut: calc(100cqh - var(--perdu, 2.3rem));
   --cale: calc(var(--l) * 0.4);
   padding-inline: 0.3rem;
   font-size: clamp(
@@ -481,6 +712,40 @@ button.rond svg {
 .fiche > em {
   color: var(--encre-douce);
   font-size: 1rem;
+}
+/* La réponse est quelqu'un : son nom arrive avec sa couleur et son signe. */
+.fiche > .elu {
+  justify-items: center;
+  gap: 0.2rem;
+  font-family: var(--lettre);
+  font-size: clamp(max(0.9375rem, 15px), min((var(--large) - 2.4rem) / (var(--l) * 0.56), (var(--haut) - 1.2rem) / 1.5), var(--plafond-elu, 1.5rem));
+}
+.elu small {
+  color: var(--encre-douce);
+  font-size: max(0.9375rem, 15px);
+  line-height: 1.1;
+}
+.jeton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  padding: 0.12em 0.45em 0.14em 0.3em;
+  border-radius: 0.2em;
+  background: var(--teinte);
+  color: #fff;
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 1.12;
+}
+.jeton .signe {
+  width: 1.15em;
+  height: 1.15em;
+}
+@container (max-height: 78px) {
+  .elu small {
+    display: none;
+  }
 }
 .fiche .depose {
   justify-self: center;
@@ -504,9 +769,7 @@ button.rond svg {
   }
 }
 .dossier[data-tour] .fiche {
-  box-shadow:
-    0 0 0 3px #fff,
-    0 5px 0 3px var(--ombre);
+  outline: 3px solid #fff;
 }
 .dossier[data-absent],
 .dossier[data-hors] {
@@ -516,9 +779,7 @@ button.rond svg {
   animation: secoue 0.4s;
 }
 .dossier[data-accuse] .fiche {
-  box-shadow:
-    0 0 0 4px var(--rose-fonce),
-    0 6px 0 4px var(--ombre);
+  outline: 4px solid var(--rose-fonce);
 }
 @keyframes secoue {
   25% {
@@ -531,8 +792,35 @@ button.rond svg {
     translate: -2px 0;
   }
 }
+/* Un coup de tampon : la chemise s'écrase, puis revient. */
+.dossier[data-coup='1']:not([data-accuse]) {
+  animation: coup-a 0.24s 0.1s ease-out;
+}
+.dossier[data-coup='0']:not([data-accuse]) {
+  animation: coup-b 0.24s 0.1s ease-out;
+}
+.dossier[aria-pressed='true'] {
+  animation: coup-a 0.3s 0.16s ease-out;
+}
+@keyframes coup-a {
+  35% {
+    scale: 0.965;
+    translate: 0 0.2rem;
+  }
+}
+@keyframes coup-b {
+  35% {
+    scale: 0.965;
+    translate: 0 0.2rem;
+  }
+}
 .dossier[data-imposteur] .fiche {
-  background: var(--rose-vif);
+  background: linear-gradient(100deg, #ee85a0, #f9b3c4 45%, #ee8aa4);
+  box-shadow:
+    0 0.12rem 0 #b54468,
+    0 0.2rem 0 #fbf8ee,
+    0 0.3rem 0 #9c3557,
+    0 0.75rem 0.8rem rgb(20 38 30 / 0.42);
 }
 .tampons {
   position: absolute;
@@ -567,16 +855,67 @@ button.rond svg {
   font-weight: 900;
   line-height: 1;
 }
+/* L'empreinte mord sur l'onglet et le bord : la réponse reste lisible jusqu'au bout. */
 .suspect {
   position: absolute;
-  z-index: 2;
-  right: 5%;
-  bottom: 12%;
-  padding: 0.28em 0.4em;
-  background: rgb(255 255 255 / 0.84);
-  font-size: clamp(0.7rem, min(25cqh, 11.5cqw), 1.7rem);
-  rotate: -9deg;
-  animation: tombe 0.24s ease-out;
+  z-index: 3;
+  top: -0.45rem;
+  right: -0.35rem;
+  padding: 0.24em 0.35em;
+  background: #fff;
+  font-size: max(1rem, 15px);
+  font-stretch: 88%;
+  rotate: 7deg;
+  animation: marque 0.5s ease-out backwards;
+}
+@keyframes marque {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@container (max-width: 9.4rem) {
+  .suspect {
+    padding: 0.2em 0.42em;
+  }
+  .suspect span {
+    display: none;
+  }
+  .suspect::before {
+    content: '!';
+    font-size: 1.15em;
+  }
+}
+.dossier[aria-pressed='true'] .fiche {
+  outline: 3px solid var(--tampon);
+}
+.outil {
+  position: absolute;
+  z-index: 4;
+  top: -4.6rem;
+  right: -0.6rem;
+  width: 4.4rem;
+  opacity: 0;
+  pointer-events: none;
+  animation: frappe 0.5s ease-in;
+}
+@keyframes frappe {
+  0% {
+    opacity: 1;
+    transform: translateY(-2.6rem) rotate(-14deg);
+  }
+  34%,
+  46% {
+    opacity: 1;
+    transform: translateY(0) rotate(7deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3.4rem) rotate(-6deg);
+  }
 }
 .gain {
   position: absolute;
@@ -594,13 +933,40 @@ button.rond svg {
   animation: tombe 0.3s 0.25s ease-out backwards;
 }
 
-/* ─── En bas ─── */
+/* ─── Le distributeur de tickets ─── */
 .mains {
   position: relative;
   z-index: 2;
+  flex: none;
   display: grid;
   gap: 0.5rem;
-  padding: 0.5rem 0.8rem calc(0.8rem + env(safe-area-inset-bottom));
+  padding: 0.4rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+}
+.distributeur {
+  height: 0.85rem;
+  margin: 0 -0.35rem -0.5rem;
+  border-radius: 0.45rem 0.45rem 0.15rem 0.15rem;
+  background: linear-gradient(#1a0b14, #1a0b14) center 100% / calc(100% - 0.7rem) 0.28rem no-repeat, linear-gradient(#f0647f, #c22f4f 45%, #8a1a37);
+  box-shadow: 0 2px 4px rgb(20 38 30 / 0.4);
+}
+.distributeur b {
+  display: none;
+}
+.mains:not(:has(> .ticket)) .distributeur {
+  display: none;
+}
+.mains > .bouton.ticket {
+  animation: imprime 0.42s steps(7) backwards;
+}
+@keyframes imprime {
+  from {
+    clip-path: inset(100% 0 0);
+    transform: translateY(-100%);
+  }
+  to {
+    clip-path: inset(0);
+    transform: none;
+  }
 }
 .mains .attente-hote {
   padding: 0.5rem 0;
@@ -616,7 +982,7 @@ button.rond svg {
   min-height: 48px;
   border: 2px dashed var(--encre);
   border-radius: 3px;
-  background: rgb(255 255 255 / 0.5);
+  background: rgb(255 255 255 / 0.62);
   font-weight: 650;
   touch-action: none;
   user-select: none;
@@ -627,21 +993,82 @@ button.rond svg {
   background: var(--feuille);
 }
 
+/* ─── La feuille entière : la question s'écrit aussi grand que la feuille le permet ─── */
+.table[data-remplit] .a-remplir,
+.table[data-forme='table'] .entiere {
+  container: feuille / size;
+}
+.table[data-remplit] .a-remplir .question,
+.table[data-forme='table'] .entiere .question {
+  --part: 9.4;
+  --part-h: 14;
+  font-size: clamp(1.125rem, min(var(--part) * 1cqw, var(--part-h) * 1cqh), 3.4rem);
+  line-height: 1.12;
+}
+.table[data-remplit] .a-remplir .question[data-taille='m'],
+.table[data-forme='table'] .entiere .question[data-taille='m'] {
+  --part: 8;
+  --part-h: 11;
+}
+.table[data-remplit] .a-remplir .question[data-taille='l'],
+.table[data-forme='table'] .entiere .question[data-taille='l'] {
+  --part: 6.8;
+  --part-h: 9;
+}
+.table[data-remplit] .a-remplir .question[data-taille='xl'],
+.table[data-forme='table'] .entiere .question[data-taille='xl'] {
+  --part: 6;
+  --part-h: 7.6;
+}
+@container feuille (min-height: 26rem) {
+  .pied {
+    display: flex;
+  }
+}
+@container feuille (max-height: 35rem) {
+  .corps:has(.gens[data-n='beaucoup']) + .pied {
+    display: none;
+  }
+}
+@container feuille (max-height: 21rem) {
+  .identite {
+    display: none;
+  }
+}
+
 /* ─── Debout ─── */
-/* On écrit : seuls la question, la ligne et le ticket comptent, même au-dessus du clavier. */
+/* On écrit : la feuille prend tout, jusqu'au ticket, même au-dessus du clavier. */
 .table[data-remplit]:not([data-forme='table']) .dossiers,
 .table[data-phase='chance']:has(.tentative):not([data-forme='table']) .dossiers {
   display: none;
 }
-.table[data-remplit][data-forme='poche'] .sousmain {
+.table[data-forme='poche'][data-remplit] .centre {
   flex: 1;
-  min-height: 0;
 }
-.table[data-remplit][data-forme='poche'] .centre {
-  flex: 1;
-  min-height: 0;
-  align-content: start;
-  padding-top: clamp(0rem, 6vh, 3rem);
+.table[data-forme='poche'][data-remplit] .devanture {
+  min-height: 8.4rem;
+}
+.table[data-forme='poche'] .enseigne {
+  top: auto;
+  bottom: 1.1rem;
+  left: 24%;
+  font-size: 1.15rem;
+}
+.table[data-forme='poche'] .enseigne::before,
+.table[data-forme='poche'] .enseigne::after {
+  display: none;
+}
+.table[data-forme='poche'] .poutre {
+  height: 100%;
+  background: none;
+  box-shadow: none;
+}
+.table[data-forme='poche'] .hygiaphone {
+  bottom: 0.5rem;
+  width: 4.2rem;
+}
+.table[data-forme='poche'] .entiere:not(.a-remplir) .service > span {
+  color: var(--encre-douce);
 }
 .table[data-forme='poche'][data-gens='beaucoup'] .chemise {
   min-height: 8rem;
@@ -651,6 +1078,7 @@ button.rond svg {
 html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .dossiers {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+.table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .dossiers li:last-child:nth-child(odd),
 html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .dossiers li:last-child:nth-child(odd) {
   grid-column: auto;
   width: auto;
@@ -658,6 +1086,9 @@ html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .dossiers li:l
 .table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .onglet :is(.points, small),
 html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .onglet :is(.points, small) {
   display: none;
+}
+.table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .onglet {
+  min-width: 100%;
 }
 html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .onglet {
   gap: 0.2rem;
@@ -671,7 +1102,9 @@ html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .nom[data-long
 /* Au bilan, les réponses sont déjà lues : il reste qui, et combien. */
 html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'][data-phase='bilan'] {
   .fiche,
-  .tampons {
+  .tampons,
+  .dossier::before,
+  .dossier::after {
     display: none;
   }
   .dossiers {
@@ -696,92 +1129,97 @@ html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'][data-phase='bi
     border-radius: 4px;
   }
 }
+/* Écran bas (ou clavier sorti). Écrit par `useHauteurVisible` : le clavier fausserait `max-height`. */
+html[data-basse] .table[data-forme='poche'] {
+  .devanture {
+    min-height: 0;
+    padding-bottom: 1.5rem;
+  }
+  .enseigne,
+  .hygiaphone,
+  .store span {
+    display: none;
+  }
+  .consigne h1 {
+    font-size: 1.2rem;
+  }
+  .chemise {
+    min-height: 7.4rem;
+    margin-top: 2.9rem;
+  }
+  .chemise p {
+    font-size: 2rem;
+  }
+  .mains {
+    padding-bottom: calc(0.55rem + env(safe-area-inset-bottom));
+  }
+  .dossiers {
+    gap: 0.4rem 0.6rem;
+  }
+  .question {
+    font-size: 1.25rem;
+  }
+  .question:is([data-taille='l'], [data-taille='xl']) {
+    font-size: 1.125rem;
+  }
+}
 html[data-basse='fort'] .table[data-forme='poche'] {
+  .devanture {
+    padding-bottom: 1.15rem;
+  }
   .bouton.ticket {
     padding-inline: 1.8rem;
     font-size: 1.15rem;
   }
 }
 html[data-basse='fort'] .table[data-forme='poche'][data-gens='beaucoup'] {
-  .formulaire:not(.vert, .rose) > header,
-  .verso > p {
+  .formulaire:not(.vert, .rose, .a-remplir) > header,
+  .verso .corps > p {
     display: none;
   }
 }
 html[data-basse='fort'] .table[data-forme='poche'][data-gens='beaucoup'][data-phase='lecture'] .consigne p {
   display: none;
 }
-.table[data-gens='beaucoup']:is([data-phase='bilan'], [data-forme='couche']) .dossiers:not(.autour) li:last-child:nth-child(odd) {
-  grid-column: auto;
-  width: auto;
-}
-.table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .onglet {
-  min-width: 100%;
-}
-/* Écran bas (ou clavier sorti). Écrit par `useHauteurVisible` : le clavier fausserait `max-height`. */
-html[data-basse] {
-  .table[data-forme='poche'] :is(.consigne h1) {
-    font-size: 1.2rem;
-  }
-  .table[data-forme='poche'] .chemise {
-    min-height: 7rem;
-    margin-top: 1.9rem;
-  }
-  .table[data-forme='poche'] .chemise p {
-    font-size: 2rem;
-  }
-  .table[data-forme='poche'] .verso {
-    padding-block: 0.9rem 0.8rem;
-  }
-  .table[data-forme='poche'] .mains {
-    padding-bottom: calc(0.55rem + env(safe-area-inset-bottom));
-  }
-  .table[data-forme='poche'] .sousmain {
-    padding-bottom: 0.65rem;
-  }
-  .table[data-forme='poche'] .dossiers {
-    gap: 0.3rem 0.45rem;
-    padding-top: 0.55rem;
-  }
-  .table[data-forme='poche'] .question {
-    font-size: 1.25rem;
-  }
-  .table[data-forme='poche'] .question:is([data-taille='l'], [data-taille='xl']) {
-    font-size: 1.125rem;
-  }
-}
 /* Le clavier est sorti : on serre tout. */
-html[data-serre] {
-  .table[data-remplit] .consigne p,
-  .table[data-remplit] .formulaire > header {
+html[data-serre] .table[data-remplit]:not([data-forme='table']) {
+  .devanture {
+    min-height: 0;
+    padding-bottom: 1.05rem;
+  }
+  .consigne p,
+  .formulaire > header,
+  .entiere::before {
     display: none;
   }
-  .table[data-remplit] .centre {
-    padding-top: 0 !important;
+  .centre {
+    padding-bottom: 0.45rem;
   }
-  .table[data-remplit] .ligne-reponse {
+  .ligne-reponse {
     margin-top: 0.4rem;
   }
-  .table[data-remplit] .bouton.ticket {
+  .bouton.ticket {
     min-height: 46px;
     padding-block: 0.3rem;
   }
-  .table[data-remplit] .sousmain {
-    padding-bottom: 0.4rem;
-  }
-  .table[data-remplit] .mains {
-    padding-block: 0.4rem 0.5rem;
+  .mains {
+    padding-block: 0.2rem 0.45rem;
   }
 }
 /* Très petit téléphone et clavier : la question, la ligne, le ticket, rien d'autre. */
-html[data-serre='fort'] {
-  .table[data-remplit] .barre > :is(.rond, .consigne) {
+html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
+  .barre > :is(.rond, .consigne),
+  .distributeur {
     display: none;
   }
-  .table[data-remplit] .barre {
+  .barre {
     justify-content: flex-end;
+    padding-block: 0;
   }
-  .table[data-remplit] .formulaire {
+  .devanture:not(:has(.afficheur)) {
+    padding-bottom: 0.8rem;
+  }
+  .formulaire {
     padding-block: 0.4rem 0.5rem;
   }
 }
@@ -790,39 +1228,60 @@ html[data-serre='fort'] {
 .table[data-forme='couche'] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.table[data-forme='couche'] .devanture {
+  grid-area: 1 / 1 / 2 / 3;
+  min-height: 0;
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
-.table[data-forme='couche'] .sousmain {
-  grid-row: 1;
-  box-shadow: 4px 0 0 var(--sousmain-bord);
-  padding-bottom: 0.4rem;
+.table[data-forme='couche'] :is(.hygiaphone, .enseigne) {
+  display: none;
 }
-.table[data-forme='couche']::before {
-  content: '';
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(env(safe-area-inset-left) + (100% - env(safe-area-inset-left) - env(safe-area-inset-right)) / 2.08);
-  background: var(--sousmain);
+.table[data-forme='couche'] .barre {
+  padding-top: 0.35rem;
+}
+.table[data-forme='couche'] .consigne {
+  flex: 0 1 auto;
+  margin-inline: auto;
+  padding: 0.25rem 1.4rem 0.3rem;
+  text-align: center;
+}
+.table[data-forme='couche'] .consigne h1 {
+  font-size: 1.15rem;
 }
 .table[data-forme='couche'] .centre {
-  flex: 1;
-  min-height: 0;
+  grid-area: 2 / 1;
+  align-content: center;
+  grid-template-rows: auto;
+  padding-left: calc(0.8rem + env(safe-area-inset-left));
 }
 .table[data-forme='couche'] .dossiers {
-  grid-column: 2;
-  grid-row: 1 / 3;
+  grid-area: 2 / 2 / 4 / 3;
   align-self: stretch;
-  padding: 0.6rem 0.7rem;
+  gap: 0.45rem 0.7rem;
+  padding: 0.5rem calc(0.9rem + env(safe-area-inset-right)) 0.7rem 0.5rem;
 }
 .table[data-forme='couche'][data-gens='beaucoup'] .dossiers {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.table[data-forme='couche'] .mains {
-  grid-row: 2;
+.table[data-forme='couche'][data-gens='beaucoup'] .dossiers li:last-child:nth-child(odd) {
+  grid-column: auto;
+  width: auto;
 }
-.table[data-forme='couche'] .consigne h1 {
-  font-size: 1.2rem;
+.table[data-forme='couche'][data-gens='beaucoup'] .nom {
+  font-stretch: 80%;
+}
+.table[data-forme='couche'][data-gens='beaucoup'] .nom[data-long] {
+  font-stretch: 62%;
+  letter-spacing: -0.02em;
+}
+.table[data-forme='couche'][data-gens='beaucoup'][data-phase='bilan'] .onglet small {
+  display: none;
+}
+.table[data-forme='couche'] .mains {
+  grid-area: 3 / 1;
+  padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
 }
 .table[data-forme='couche'] .question {
   font-size: 1.25rem;
@@ -832,32 +1291,36 @@ html[data-serre='fort'] {
 }
 .table[data-forme='couche'] .chemise {
   min-height: 7rem;
+  margin-top: 2.6rem;
 }
 .table[data-forme='couche'] .chemise p {
   font-size: 2rem;
 }
+.table[data-forme='couche'] .comparaison {
+  --ecart: 0.5rem;
+}
 .table[data-forme='couche'] .comparaison .formulaire {
   padding-block: 0.35rem 0.5rem;
 }
-.table[data-forme='couche'] .relire-prise {
-  background: var(--feuille);
-}
-.table[data-forme='couche'] .mains .attente-hote {
-  color: #fff;
-}
 .table[data-forme='couche'][data-remplit] {
-  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.42fr);
+  grid-template-columns: minmax(0, 1fr) minmax(12rem, 0.36fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.table[data-forme='couche'][data-remplit] .centre {
+  align-content: stretch;
   grid-template-rows: minmax(0, 1fr);
 }
-.table[data-forme='couche'][data-remplit]::before {
-  width: 100%;
-}
-.table[data-forme='couche'][data-remplit] .sousmain {
-  box-shadow: none;
-}
 .table[data-forme='couche'][data-remplit] .mains {
-  grid-area: 1 / 2;
+  grid-area: 2 / 2;
   align-content: center;
+}
+.table[data-forme='couche'][data-remplit] .a-remplir .question {
+  --part: 5.6;
+  --part-h: 17;
+}
+.table[data-forme='couche'][data-remplit] .a-remplir .question:is([data-taille='l'], [data-taille='xl']) {
+  --part: 4.4;
+  --part-h: 12;
 }
 .table[data-forme='couche'][data-remplit] .notes {
   grid-template-columns: repeat(11, minmax(44px, 1fr));
@@ -867,93 +1330,84 @@ html[data-serre='fort'] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* ─── À l'ordinateur ─── */
-.dossiers.autour[data-cols='2'] .onglet {
-  padding-inline: 0.45rem 0.6rem !important;
-  font-size: 1.1rem !important;
-}
-.table:has(.autour > li:nth-child(5)) .sonnette {
-  display: none !important;
-}
+/* ─── À l'ordinateur : tout le guichet ─── */
 .table[data-forme='table'] {
-  --milieu: clamp(31rem, 41vw, 46rem);
+  --feuille-l: clamp(33rem, 46vw, 41rem);
+  --rang: 12.6rem;
+  --trou: #cdb98d;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--milieu) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) var(--feuille-l) minmax(0, 1fr);
+  grid-template-rows: max(11.6rem, 25vh) minmax(0, 1fr) auto;
 }
-.table[data-forme='table'] .decor {
-  display: block;
+.table[data-forme='table'][data-phase='reponse'] {
+  --rang: 7.4rem;
 }
-.table[data-forme='table'] .plante {
-  top: -6.5rem;
-  left: -6.5rem;
-  width: 21rem;
+.table[data-forme='table']:is([data-gens='moyen'], [data-gens='beaucoup']) {
+  --rang: 7.5rem;
 }
-.table[data-forme='table'] .tasse {
-  right: 2.5rem;
-  bottom: 1.6rem;
-  width: 8.6rem;
+.table[data-forme='table'][data-phase='reponse']:is([data-gens='moyen'], [data-gens='beaucoup']) {
+  --rang: 3.9rem;
 }
-.table[data-forme='table'] .sonnette {
-  bottom: 1.6rem;
-  left: 2rem;
-  width: 7.4rem;
+/* L'arête du comptoir, tout devant. */
+.table[data-forme='table']::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: auto 0 0;
+  height: 0.7rem;
+  background: var(--metal);
 }
-.table[data-forme='table'] .encreur {
-  display: none;
-}
-.table[data-forme='table'] .trombones {
-  top: 4.6rem;
-  right: 3rem;
-  width: 8rem;
-}
-.table[data-forme='table'][data-gens='beaucoup'] :is(.tasse, .sonnette, .trombones),
-.table[data-forme='table'][data-gens='moyen'] :is(.tasse, .sonnette) {
-  display: none;
-}
-.table[data-forme='table'] .sousmain {
-  grid-area: 1 / 2 / 3 / 3;
-  gap: 1.2rem;
-  margin: 1.4rem 0;
-  padding: 1.9rem 2.2rem 8.6rem;
-  border-radius: 8px;
-  /* Les coins de cuir. */
-  background:
-    linear-gradient(135deg, var(--sousmain-bord) 2.6rem, transparent 0) 0 0 / 50% 50% no-repeat,
-    linear-gradient(225deg, var(--sousmain-bord) 2.6rem, transparent 0) 100% 0 / 50% 50% no-repeat,
-    linear-gradient(45deg, var(--sousmain-bord) 2.6rem, transparent 0) 0 100% / 50% 50% no-repeat,
-    linear-gradient(315deg, var(--sousmain-bord) 2.6rem, transparent 0) 100% 100% / 50% 50% no-repeat,
-    var(--sousmain);
-  box-shadow: 0 6px 0 rgb(32 58 48 / 0.4);
+.table[data-forme='table'] .devanture {
+  grid-area: 1 / 1 / 2 / 4;
+  min-height: 0;
+  padding: 0;
 }
 .table[data-forme='table'] .barre {
   justify-content: center;
+  padding-top: 1.7rem;
 }
 .table[data-forme='table'] .barre > .rond,
 .table[data-forme='table'] .barre-fin {
-  position: fixed;
-  z-index: 4;
-  top: 1.1rem;
-  left: 1.2rem;
+  position: absolute;
+  top: 1.8rem;
+  left: 1.4rem;
 }
 .table[data-forme='table'] .barre-fin {
-  right: 1.2rem;
+  right: 1.4rem;
   left: auto;
+  align-items: flex-start;
+  gap: 1rem;
 }
 .table[data-forme='table'] .afficheur {
-  position: fixed;
-  top: 2.4rem;
-  left: 50%;
-  translate: calc(var(--milieu) / 2 - 7.2rem) 0;
-  min-width: 5rem;
-  font-size: 2.2rem;
+  min-width: 6rem;
+  padding: 0.2rem 0.7rem 0.3rem;
+  font-size: 2.3rem;
+}
+.table[data-forme='table'] .afficheur small {
+  display: block;
+  font-size: 1rem;
+  font-weight: 650;
+  line-height: 1.1;
 }
 .table[data-forme='table'] .consigne {
-  min-height: 5.4rem;
+  position: relative;
+  flex: 0 1 auto;
+  align-content: center;
+  min-width: 26rem;
+  max-width: min(43rem, 50vw);
+  min-height: 6rem;
+  padding: 0.8rem 2.2rem 0.9rem;
   text-align: center;
 }
-.table[data-forme='table'] .barre:has(.afficheur) .consigne {
-  padding-inline: 5.4rem;
+/* Les deux chaînes qui tiennent la plaque. */
+.table[data-forme='table'] .consigne::before {
+  content: '';
+  position: absolute;
+  inset: auto 2.2rem calc(100% + 0.1rem);
+  height: 1.6rem;
+  background:
+    repeating-linear-gradient(#e9eef0 0 0.3rem, #59607a 0 0.42rem) 0 0 / 0.26rem 100% no-repeat,
+    repeating-linear-gradient(#e9eef0 0 0.3rem, #59607a 0 0.42rem) 100% 0 / 0.26rem 100% no-repeat;
 }
 .table[data-forme='table'] .consigne h1 {
   font-size: 1.95rem;
@@ -962,71 +1416,108 @@ html[data-serre='fort'] {
   margin-top: 0.3rem;
   font-size: 1.25rem;
 }
+.table[data-forme='table'] .enseigne {
+  left: 14%;
+}
+.comptoir {
+  z-index: 1;
+  grid-area: 2 / 1;
+  align-self: center;
+  justify-self: center;
+  display: grid;
+  justify-items: center;
+  gap: 1.4rem;
+  padding-right: 2.6rem;
+}
+.classees {
+  display: grid;
+  justify-items: center;
+}
+.corbeille {
+  width: 13.5rem;
+}
+.classees span {
+  margin-top: -0.2rem;
+  padding: 0.15rem 0.7rem 0.2rem;
+  background: #fbf8ee;
+  box-shadow: 0 2px 3px rgb(20 38 30 / 0.4);
+  font-size: 1.1rem;
+  font-weight: 650;
+  rotate: -1.2deg;
+}
+.comptoir .encreur {
+  position: static;
+  width: 11.5rem;
+}
 .table[data-forme='table'] .centre {
-  flex: 1;
-  min-height: 0;
+  grid-area: 2 / 2;
+  padding: 0 0.3rem 1.5rem 0;
 }
-.table[data-forme='table'] .formulaire {
+/* Le sous-main ne porte que la feuille : il en fait la taille. */
+.table[data-forme='table'] .centre::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0.5rem -2.4rem 0.5rem;
+}
+.table[data-forme='table'] .entiere {
   --bande: 2rem;
-  margin-inline: -1.1rem;
-  padding: 1rem calc(var(--bande) + 1.4rem) 1.8rem;
+  padding: 1.1rem calc(var(--bande) + 1.3rem) 1.1rem;
 }
-.table[data-forme='table'] .centre > .formulaire {
-  display: flex;
-  flex-direction: column;
-  min-height: 20rem;
+.table[data-forme='table'] .entiere::before {
+  top: 1.2rem;
+  left: 0.7rem;
+  width: 2.4rem;
+  height: 0.28rem;
 }
-.table[data-forme='table'] .centre > .formulaire > .question:last-child {
-  margin-block: auto;
+.table[data-forme='table'] .service {
+  font-size: 1.1rem;
 }
-.table[data-forme='table'] .formulaire > header {
-  margin-bottom: 1rem;
-  font-size: 1.125rem;
+.table[data-forme='table'] .service strong {
+  font-size: 1.4rem;
 }
-.table[data-forme='table'] .question {
-  font-size: 3rem;
-  line-height: 1.08;
+.table[data-forme='table'] .numero {
+  font-size: 2rem;
 }
-.table[data-forme='table'] .question[data-taille='m'] {
-  font-size: 2.7rem;
+.table[data-forme='table'] .identite {
+  font-size: 1.1rem;
 }
-.table[data-forme='table'] .question[data-taille='l'] {
-  font-size: 2.3rem;
+.table[data-forme='table'] .identite .ecrit {
+  font-size: 1.7rem;
 }
-.table[data-forme='table'] .question[data-taille='xl'] {
-  font-size: 1.95rem;
+.table[data-forme='table'] .entiere .question {
+  --part: 7;
+  --part-h: 15;
 }
-.table[data-forme='table'] .comparaison .formulaire {
-  display: flex;
-  flex-direction: column;
-  min-height: 11.5rem;
-  padding-block: 0.8rem 1.2rem;
+.table[data-forme='table'] .entiere .question[data-taille='m'] {
+  --part: 6.4;
+  --part-h: 13;
 }
-.table[data-forme='table'] .comparaison .formulaire > .question {
-  margin-block: auto;
+.table[data-forme='table'] .entiere .question[data-taille='l'] {
+  --part: 5.6;
+  --part-h: 11;
 }
-.table[data-forme='table'] .comparaison .formulaire > header {
-  margin-bottom: 0.6rem;
+.table[data-forme='table'] .entiere .question[data-taille='xl'] {
+  --part: 4.7;
+  --part-h: 9.6;
 }
-.table[data-forme='table'] .comparaison .question {
-  font-size: 2.25rem;
+.table[data-forme='table'] .a-remplir:has(.gens, .notes) .question {
+  --part-h: 10 !important;
 }
-.table[data-forme='table'] .comparaison .question[data-taille='l'] {
-  font-size: 1.95rem;
+.table[data-forme='table'] .a-remplir:has(.gens[data-n='beaucoup']) .question {
+  --part-h: 8 !important;
 }
-.table[data-forme='table'] .comparaison .question[data-taille='xl'] {
-  font-size: 1.65rem;
+.table[data-forme='table'] .pied {
+  font-size: 1.05rem;
 }
-.table[data-forme='table'] .comparaison .verdict {
-  top: -0.9rem;
-  right: 2.6rem;
-  font-size: 2.1rem;
+.table[data-forme='table'] .cachet {
+  width: 6.4rem;
 }
 .table[data-forme='table'] .ligne-reponse {
-  margin-top: 1.4rem;
+  margin-top: 1.1rem;
 }
 .table[data-forme='table'] .ligne-reponse input {
-  min-height: 4rem;
+  min-height: 3.8rem;
   font-size: 2.2rem;
 }
 .table[data-forme='table'] .notes {
@@ -1036,58 +1527,40 @@ html[data-serre='fort'] {
 @media (pointer: coarse) {
   .table[data-forme='table'] .notes {
     grid-template-columns: repeat(6, 1fr);
+    gap: 0.4rem;
   }
 }
 .table[data-forme='table'] .notes button {
-  min-height: 3.6rem;
+  min-height: 3.4rem;
 }
 .table[data-forme='table'] .gens {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
-  margin-top: 1.2rem;
+  gap: 0.6rem;
+}
+.table[data-forme='table'] .gens[data-n='beaucoup'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-inline: -0.9rem;
 }
 .table[data-forme='table'] .gens button {
-  min-height: 3rem;
-  padding-inline: 0.7rem;
-  font-size: 1.15rem;
+  min-height: max(2.9rem, 44px);
+  font-size: 1.2rem;
+}
+.table[data-forme='table'] .gens[data-n='beaucoup'] button {
+  font-size: 1.05rem;
 }
 .table[data-forme='table'] .chemise {
-  min-height: 18rem;
+  min-height: 0;
+  margin: 4.2rem 1rem 0.6rem;
 }
 .table[data-forme='table'] .chemise p {
-  font-size: 4rem;
-}
-.chemise p[data-long] {
-  font-size: 2.1rem !important;
+  font-size: 4.4rem;
 }
 .table[data-forme='table'] .chemise p[data-long] {
   font-size: 3.2rem !important;
 }
-/* Tablette couchée, clavier sorti : le sous-main seul. */
-html[data-serre] .table[data-forme='table'][data-remplit] {
-  .dossiers,
-  .decor {
-    display: none;
-  }
-  .sousmain {
-    margin: 0;
-    padding: 0.7rem 2.2rem 5rem;
-  }
-  .consigne {
-    min-height: 0;
-  }
-  .centre > .formulaire {
-    min-height: 0;
-  }
-  .question {
-    font-size: 1.6rem;
-  }
-  .ligne-reponse input {
-    min-height: 3rem;
-  }
-  .mains {
-    padding-bottom: 0.8rem;
-  }
+.table[data-forme='table'] .chemise small {
+  font-size: 1.35rem;
 }
 .table[data-forme='table'] .chemise-onglet {
   width: 9rem;
@@ -1097,57 +1570,167 @@ html[data-serre] .table[data-forme='table'][data-remplit] {
   width: 2rem;
   height: 2rem;
 }
-.table[data-forme='table'] .verso {
-  padding-block: 3.4rem;
-}
 .table[data-forme='table'] .verso-tampon {
-  font-size: 1.95rem;
+  font-size: 2.4rem;
 }
 .table[data-forme='table'] .verso p {
   font-size: 1.35rem;
 }
-.table[data-forme='table'] .deposee > .ecrit {
-  font-size: 2.8rem;
+.table[data-forme='table'] .deposee .corps {
+  text-align: center;
 }
-.table[data-forme='table'] .mains {
-  grid-area: 2 / 2;
-  z-index: 3;
-  justify-items: center;
-  padding: 0 2.2rem 3rem;
-}
-.table[data-forme='table'] .mains .bouton.ticket {
-  width: 100%;
-  min-height: 3.9rem;
-  font-size: 1.45rem;
-}
-.table[data-forme='table'] .mains .attente-hote {
-  color: #fff;
+.table[data-forme='table'] .deposee .petit {
   font-size: 1.25rem;
 }
-.table[data-forme='table'] .relire {
-  width: min(100%, 27rem);
+.table[data-forme='table'] .deposee .corps > .ecrit {
+  font-size: 3.4rem;
+}
+
+/* Le bilan : les deux feuilles côte à côte, sur toute la largeur du comptoir. */
+.table[data-forme='table'][data-phase='bilan'] {
+  grid-template-columns: 0 minmax(0, 1fr) 20rem;
+}
+.table[data-forme='table'][data-phase='bilan'] .centre {
+  padding-inline: 4.6rem 2.4rem;
+}
+.table[data-forme='table'][data-phase='bilan'] .centre::before {
+  inset-inline: 2rem 0;
+}
+.table[data-forme='table'] .comparaison:not([data-seul]) {
+  --ecart: 1.4rem;
+  grid-template: minmax(0, 1fr) / repeat(2, minmax(0, 1fr));
+}
+.table[data-forme='table'] .comparaison .rose {
+  --recouvre: calc(-100% - var(--ecart)), 0;
+}
+.table[data-forme='table'] .comparaison[data-temps='0'] .rose {
+  transform: translate(calc(-100% - var(--ecart)), -115%) rotate(2deg);
+}
+.table[data-forme='table'] .comparaison .formulaire {
+  --bande: 1.8rem;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem calc(var(--bande) + 1.1rem) 1.2rem;
+}
+.table[data-forme='table'] .comparaison .formulaire > .question {
+  margin-block: auto;
+}
+.table[data-forme='table'] .comparaison .formulaire > header {
+  font-size: 1.25rem;
+}
+.table[data-forme='table'] .comparaison .question {
+  font-size: clamp(1.2rem, min(7.6cqw, 17cqh), 3.2rem);
+}
+.table[data-forme='table'] .comparaison .question[data-taille='m'] {
+  font-size: clamp(1.2rem, min(7cqw, 14cqh), 3rem);
+}
+.table[data-forme='table'] .comparaison .question[data-taille='l'] {
+  font-size: clamp(1.2rem, min(6.4cqw, 12cqh), 2.6rem);
+}
+.table[data-forme='table'] .comparaison .question[data-taille='xl'] {
+  font-size: clamp(1.15rem, min(5.8cqw, 10cqh), 2.2rem);
+}
+.table[data-forme='table'] .comparaison .verdict {
+  top: auto;
+  right: 3.4rem;
+  bottom: -0.9rem;
+  font-size: 2.1rem;
+}
+
+/* Le distributeur, posé à droite, et le ticket qui en sort. */
+.table[data-forme='table'] .mains {
+  grid-area: 2 / 3;
+  align-content: center;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 1.6rem 1rem 3.6rem;
+}
+.table[data-forme='table'] .distributeur,
+.table[data-forme='table'] .mains:not(:has(> .ticket)) .distributeur {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 13.6rem;
+  height: 7.6rem;
+  margin: 0 0 -0.8rem;
+  padding: 1rem 1.2rem 1.4rem;
+  border-radius: 6.8rem 6.8rem 0.9rem 0.9rem;
+  background:
+    linear-gradient(#16080f, #16080f) center calc(100% - 0.35rem) / 11.4rem 0.5rem no-repeat,
+    radial-gradient(ellipse 60% 40% at 34% 16%, rgb(255 255 255 / 0.55), transparent 70%),
+    linear-gradient(105deg, #e8506e, #c22f4f 50%, #96203f);
+  box-shadow:
+    inset 0 -0.3rem 0 rgb(60 5 25 / 0.35),
+    0 0.25rem 0 #6e122c,
+    0.4rem 1.1rem 1.1rem rgb(20 38 30 / 0.45);
+}
+.table[data-forme='table'] .distributeur b {
+  display: block;
+  color: #fff;
+  font-size: 1.25rem;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+}
+.table[data-forme='table'] .mains > .bouton.ticket {
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 11.2rem;
+  min-height: 7.4rem;
+  padding: 1rem 0.9rem 1.3rem;
+  font-size: 1.4rem;
+  transform-origin: 50% 0;
+}
+.table[data-forme='table'] .mains > .bouton.ticket::before {
+  background:
+    repeating-linear-gradient(90deg, rgb(42 33 80 / 0.4) 0 0.35rem, transparent 0 0.6rem) 0 100% / 100% 0.12rem no-repeat,
+    linear-gradient(rgb(90 60 0 / 0.35), transparent 0.6rem),
+    var(--ticket);
+  background-position:
+    0 calc(100% - 0.95rem),
+    0 0,
+    0 0;
+  -webkit-mask:
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 0.4rem) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #0000 90deg, #000 0) 0 100% / 0.8rem 0.42rem repeat-x;
+  mask:
+    linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 0.4rem) no-repeat,
+    conic-gradient(from -45deg at 50% 100%, #0000 90deg, #000 0) 0 100% / 0.8rem 0.42rem repeat-x;
+}
+.table[data-forme='table'] .mains > .bouton.ticket::after {
+  display: none;
+}
+.table[data-forme='table'] .mains .attente-hote {
+  margin-top: 1.2rem;
+  font-size: 1.25rem;
+}
+.table[data-forme='table'] .mains > :is(.relire, .etiquette, .petits) {
+  width: 100%;
+  max-width: 16rem;
+}
+.table[data-forme='table'] .petits .bouton {
+  width: 100%;
 }
 .table[data-forme='table'] .relire-prise {
-  background: var(--feuille);
+  padding: 0.4rem 0.8rem;
+  background: rgb(255 255 255 / 0.75);
 }
-.dossiers.autour {
-  grid-area: 1 / 1 / 3 / 4;
-  z-index: 2;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr)) var(--milieu) repeat(var(--cols), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rangs), minmax(0, 14rem));
-  grid-auto-rows: auto;
-  align-content: center;
-  gap: 0;
-  padding: 4.6rem 0 1.6rem;
-  pointer-events: none;
+
+/* Les dossiers, en rangs au bord du comptoir, toujours au milieu quel que soit leur nombre. */
+.table[data-forme='table'] .dossiers {
+  grid-area: 3 / 1 / 4 / 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.95rem 1.4rem;
+  padding: 0.3rem 2.6rem 1.9rem;
 }
-.dossiers.autour li {
-  padding: 0.75rem 1rem;
-  pointer-events: auto;
+.table[data-forme='table'] .dossiers li {
+  flex: 0 1 calc((100% - (var(--cols) - 1) * 1.4rem) / var(--cols) - 0.1px);
+  max-width: 19rem;
+  height: var(--rang);
   rotate: var(--penche);
-}
-.dossiers.autour[data-cols='1'] li {
-  padding: 1rem 2rem;
 }
 .table[data-forme='table'] .onglet {
   padding: 0.25rem 0.9rem 0.25rem 0.6rem;
@@ -1160,41 +1743,95 @@ html[data-serre] .table[data-forme='table'][data-remplit] {
 .table[data-forme='table'] .onglet small {
   font-size: 1rem;
 }
+.table[data-forme='table']:not([data-gens='peu']) .onglet {
+  padding: 0.1rem 0.6rem 0.1rem 0.45rem;
+  font-size: 1.1rem;
+}
 .table[data-forme='table'] .fiche {
-  padding: 0.6rem;
+  padding: 0.5rem;
 }
 .table[data-forme='table'] .fiche > .ecrit {
-  --marge: 1.1rem;
-  --perdu: 3.3rem;
-  --plafond: 4.2rem;
+  --marge: 1rem;
+  --perdu: 3.2rem;
+  --plafond: 3.6rem;
+  --plafond-elu: 2rem;
+}
+.table[data-forme='table'] .elu small {
+  font-size: 1.1rem;
 }
 .table[data-forme='table'] .fiche .depose {
-  font-size: 1.6rem;
+  font-size: 1.35rem;
 }
-.table[data-forme='table'] .tampons .rond {
+.table[data-forme='table'][data-phase='reponse']:not([data-gens='peu']) .fiche {
+  padding: 0;
+}
+.table[data-forme='table'][data-phase='reponse']:not([data-gens='peu']) .fiche .depose {
+  font-size: 1rem;
+}
+.table[data-forme='table'][data-gens='peu'] .tampons .rond {
   --d: 2.8rem;
 }
-.table[data-forme='table'] .tampons .signe {
+.table[data-forme='table'][data-gens='peu'] .tampons .signe {
   width: 1.7rem;
   height: 1.7rem;
 }
-.table[data-forme='table'] .tampons b {
+.table[data-forme='table'][data-gens='peu'] .tampons b {
   font-size: 1.5rem;
 }
 .table[data-forme='table'] .gain {
-  font-size: 1.8rem;
+  font-size: 1.7rem;
 }
 .table[data-forme='table'] .suspect {
-  font-size: clamp(1.1rem, min(20cqh, 13cqw), 2.4rem);
+  font-size: 1.35rem;
+}
+.table[data-forme='table'] .outil {
+  top: -6.4rem;
+  width: 6.2rem;
+}
+/* Tablette couchée, clavier sorti : la feuille et le ticket, rien d'autre. */
+html[data-serre] .table[data-forme='table'][data-remplit] {
+  grid-template-rows: 5.6rem minmax(0, 1fr);
+  .dossiers,
+  .comptoir,
+  .distributeur,
+  .identite,
+  .poutre,
+  .hygiaphone {
+    display: none;
+  }
+  .barre,
+  .barre > .rond,
+  .barre-fin {
+    top: 0;
+    padding-top: 0.5rem;
+  }
+  .barre > .rond {
+    top: 0.5rem;
+    padding: 0;
+  }
+  .consigne {
+    min-height: 0;
+    padding-block: 0.3rem 0.4rem;
+  }
+  .consigne::before {
+    display: none;
+  }
+  .consigne h1 {
+    font-size: 1.4rem;
+  }
+  .consigne p {
+    margin: 0;
+    font-size: 1.125rem;
+  }
 }
 @media (hover: hover) {
   .dossiers[data-vote] button.dossier {
-    transition: transform 0.15s;
     cursor:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='56'%3E%3Cpath d='M17 9a8 8 0 0 1 15 0c0 9-5 11-4 20h13v13H8V29h12C21 20 17 18 17 9z' fill='%235a2fc0' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M8 47h33' stroke='%235a2fc0' stroke-width='5'/%3E%3C/svg%3E") 24 46,
       pointer;
+    transition: transform 0.15s;
   }
   .dossiers[data-vote] button.dossier:hover {
-    transform: translateY(-5px);
+    transform: translateY(-0.45rem) rotate(-0.8deg);
   }
 }

@@ -7,6 +7,7 @@ import '@fontsource/patrick-hand/latin-400.css';
 
 import { App } from './App.js';
 import './styles.css';
+import './matiere.css';
 import './table.css';
 
 const racine = document.getElementById('root');

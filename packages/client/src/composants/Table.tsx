@@ -8,7 +8,7 @@ import { TENTATIVE_MAX, combienDesigner, type Action, type Joueur, type Scrutin,
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 
-import { useClavier, useEcranAllume, useForme, vibrer } from '../lib/ecran.js';
+import { mouvementReduit, useClavier, useEcranAllume, useForme, vibrer } from '../lib/ecran.js';
 import { useMaintien } from '../lib/maintien.js';
 import { archiver } from '../lib/memoire.js';
 import { useRaccourcis, useToucheMaintenue } from '../lib/raccourcis.js';
@@ -18,10 +18,11 @@ import { sons } from '../lib/sons.js';
 import { direReponse, liste, nomDe, nomsDe, typo } from '../lib/textes.js';
 import { Bouton } from './Bouton.js';
 import { Comparaison, useComparaison } from './Comparaison.js';
-import { Decor } from './Decor.js';
+import { Comptoir } from './Decor.js';
 import { Dossiers, type Dossier } from './Dossiers.js';
 import { Feuillet } from './Feuillet.js';
-import { Formulaire, Question } from './Formulaire.js';
+import { Feuille, Formulaire, Question } from './Formulaire.js';
+import { Lieu } from './Lieu.js';
 import { Reponse, remplie } from './Reponse.js';
 import { Signe } from './Signe.js';
 
@@ -76,9 +77,11 @@ export function Table(props: TableProps) {
   const deposee = phase === 'reponse' && vue.moi?.reponse !== undefined;
   const remplit = phase === 'reponse' && moi !== null && !garde && (!deposee || corrige === cleReponse);
   const champ = useRef<HTMLInputElement>(null);
+  const envol = useRef<HTMLSpanElement>(null);
   const deposer = () => {
     if (!remplit || bloque || !remplie(valeur)) return;
     sons.deposer();
+    glisser(envol.current);
     setCorrige('');
     jouer({ t: 'repondre', valeur });
   };
@@ -218,6 +221,7 @@ export function Table(props: TableProps) {
       else if (!partage && j.id === moi) d.note = 'toi';
       const r = vue.reponses.find((x) => x.joueur === j.id);
       if (r) d.reponse = direReponse(vue, r.valeur);
+      if (r && vue.forme === 'personne' && r.valeur !== null) d.elu = signeDe(Number(r.valeur));
       if (montrePoints) d.points = j.points;
       if (phase === 'reponse' && joue) d.fait = !vue.attendus.includes(j.id);
       if (partage && (phase === 'reponse' || phase === 'vote')) d.tour = j.id === moi;
@@ -266,20 +270,23 @@ export function Table(props: TableProps) {
     centre = <Chemise joueur={vue.joueurs.find((j) => j.id === moi)!} mot={phase === 'vote' ? 'Vote secret' : 'Formulaire à remplir'} />;
   } else if (remplit) {
     centre = (
-      <Formulaire className="a-remplir" entete={<span>{`Question ${vue.manche}`}</span>}>
+      <Feuille className="a-remplir" tirage={vue.tirage} manche={vue.manche}>
+        <p className="identite">
+          Déposé par <span className="ecrit">{nom(moi)}</span>
+        </p>
         <Question texte={vue.moi!.question} />
         <Reponse forme={vue.forme} unite={vue.unite} valeur={valeur} surValeur={(v) => setBrouillon({ de: cleReponse, v })} surValider={deposer} joueurs={joueurs} champ={champ} bloque={bloque} />
-      </Formulaire>
+      </Feuille>
     );
   } else if (maintien.ouvert && relit) {
     centre = (
-      <Formulaire className="relu" entete={<span>Ta question</span>}>
+      <Feuille className="relu" tirage={vue.tirage} manche={vue.manche} objet="Ta question">
         <Question texte={vue.moi!.question} />
-      </Formulaire>
+      </Feuille>
     );
   } else if (phase === 'reponse') {
     centre = (
-      <Formulaire className="deposee" entete={<span>{`Question ${vue.manche}`}</span>}>
+      <Feuille className="deposee" tirage={vue.tirage} manche={vue.manche}>
         {vue.moi ? (
           <>
             <p className="petit">Ta réponse</p>
@@ -288,13 +295,13 @@ export function Table(props: TableProps) {
         ) : (
           <p className="petit">Tu entres dans le jeu à la prochaine question.</p>
         )}
-      </Formulaire>
+      </Feuille>
     );
   } else if (vue.commune !== null && !(phase === 'depouillement' && vue.options.commune === 'apres')) {
     centre = (
-      <Formulaire className="commune" entete={<span>La question de la table</span>}>
+      <Feuille className="commune" tirage={vue.tirage} manche={vue.manche} objet="La question de la table">
         <Question texte={vue.commune} />
-      </Formulaire>
+      </Feuille>
     );
   } else if (phase === 'chance' && moi !== null && vue.attendus[0] === moi) {
     centre = <Tentative key={moi} surDire={(texte) => jouer({ t: 'deviner', texte })} surRenoncer={() => jouer({ t: 'renoncer' })} bloque={bloque} />;
@@ -302,9 +309,9 @@ export function Table(props: TableProps) {
 
   return (
     <div className="table" ref={page} data-phase={phase} data-forme={forme} data-remplit={remplit || undefined} data-garde={garde || undefined} data-gens={dossiers.length > 8 ? 'beaucoup' : dossiers.length > 6 ? 'moyen' : 'peu'}>
-      <Decor />
-      <div className="sousmain">
-        <header className="barre">
+      <header className="devanture">
+        <Lieu ferme={garde} />
+        <div className="barre">
           <button type="button" className="rond" onClick={props.surMenu} aria-label="Menu">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M4 7h16M4 12h16M4 17h16" />
@@ -322,17 +329,33 @@ export function Table(props: TableProps) {
             {dit.detail && <p>{typo(dit.detail)}</p>}
           </div>
           <div className="barre-fin">
-            {fin !== null && <Afficheur fin={fin} />}
+            {fin !== null ? (
+              <Afficheur fin={fin} />
+            ) : (
+              forme === 'table' && (
+                <span className="afficheur fixe">
+                  <small>Question</small>
+                  {vue.options.manches ? `${vue.manche}/${vue.options.manches}` : vue.manche}
+                </span>
+              )
+            )}
             {forme === 'table' && <BoutonSon />}
           </div>
-        </header>
-        {props.bandeau}
-        <div className="centre">{centre}</div>
+        </div>
+      </header>
+      {props.bandeau}
+      {forme === 'table' && phase !== 'bilan' && <Comptoir classes={vue.manche - 1} />}
+      <div className="centre">
+        {centre}
+        <span className="envol" ref={envol} aria-hidden="true" />
       </div>
 
-      <Dossiers dossiers={dossiers} autour={forme === 'table'} surChoix={peutVoter ? tamponner : undefined} choisis={choisis} bloque={bloque} />
+      <Dossiers dossiers={dossiers} surChoix={peutVoter ? tamponner : undefined} choisis={choisis} bloque={bloque} />
 
       <div className="mains">
+        <span className="distributeur" aria-hidden="true">
+          <b>Prenez un ticket</b>
+        </span>
         {typeof props.erreur === 'string' ? (
           <p className="erreur" role="alert">
             {typo(props.erreur)}
@@ -433,6 +456,19 @@ export function Table(props: TableProps) {
         </Feuillet>
       )}
     </div>
+  );
+}
+
+/** La feuille repasse sous la vitre. On n'en voit que le dos : rien à lire en route. */
+function glisser(e: HTMLElement | null): void {
+  if (mouvementReduit()) return;
+  e?.animate?.(
+    [
+      { opacity: 1, transform: 'none' },
+      { opacity: 1, transform: 'translateY(4%) rotate(-1.2deg)', offset: 0.2, easing: 'cubic-bezier(.6,0,.9,.6)' },
+      { opacity: 1, transform: 'translateY(-112%) rotate(1deg)' },
+    ],
+    { duration: 430 },
   );
 }
 

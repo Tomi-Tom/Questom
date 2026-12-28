@@ -17,6 +17,8 @@ export interface Dossier {
   absent?: boolean;
   /** `undefined` : fermé, on ne sait pas encore. `null` : rien n'a été écrit. */
   reponse?: string | null | undefined;
+  /** La réponse est quelqu'un de la table : son signe. */
+  elu?: number;
   /** Il a fait ce qu'on attendait de lui. */
   fait?: boolean;
   /** C'est à lui. */
@@ -34,24 +36,26 @@ export interface Dossier {
 /** De quoi écrire le plus gros possible sans déborder : sa longueur, et celle de son plus long mot. */
 const ampleur = (t: string): CSSProperties => ({ '--n': t.length, '--l': Math.max(...typo(t).split(/[ -]+/).map((m) => m.length)) }) as CSSProperties;
 
-/** Où va chaque dossier autour du sous-main : la moitié à gauche, la moitié à droite. */
-function placer(i: number, n: number): CSSProperties {
-  const gauche = Math.ceil(n / 2);
-  const cols = gauche > 3 ? 2 : 1;
-  const [k, combien] = i < gauche ? [i, gauche] : [i - gauche, n - gauche];
-  const rangs = Math.ceil(gauche / cols);
-  const seul = cols === 2 && k === combien - 1 && combien % 2 === 1;
-  const decale = rangs - Math.ceil(combien / cols);
-  const col = (i < gauche ? 1 : cols + 2) + (k % cols);
-  return { gridColumn: seul ? `${col} / span 2` : col, gridRow: 1 + Math.floor(k / cols) + (cols === 1 ? 0 : decale), '--penche': `${[-1.1, 0.8, -0.5, 1.3, -0.9, 0.6][i % 6]!}deg` } as CSSProperties;
-}
+/** Jusqu'à six, une rangée sur le comptoir. Au-delà, deux, toujours centrées. */
+const parRang = (n: number): number => (n > 6 ? Math.ceil(n / 2) : n);
+const PENCHE = [-0.9, 0.7, -0.4, 1, -0.7, 0.5];
 
-export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = false }: { dossiers: readonly Dossier[]; autour: boolean; surChoix?: ((id: number) => void) | undefined; choisis?: readonly number[]; bloque?: boolean }) {
+/** Le tampon lui-même : il tombe, il marque, il repart. */
+const Outil = () => (
+  <svg className="outil" viewBox="0 0 90 120" aria-hidden="true">
+    <path d="M28 20a17 17 0 0 1 34 0c0 20-10 22-8 44H36c2-22-8-24-8-44z" fill="#a0623a" />
+    <path d="M35 17a10 10 0 0 1 9-9" stroke="#e0a878" strokeWidth="5" fill="none" strokeLinecap="round" />
+    <path d="M36 52h18v12H36z" fill="#7a4526" />
+    <rect x="8" y="64" width="74" height="30" rx="5" fill="#2b2350" />
+    <rect x="8" y="64" width="74" height="9" rx="4" fill="#53468c" />
+    <rect x="12" y="94" width="66" height="10" rx="2" fill="#5a2fc0" />
+  </svg>
+);
+
+export function Dossiers({ dossiers, surChoix, choisis = [], bloque = false }: { dossiers: readonly Dossier[]; surChoix?: ((id: number) => void) | undefined; choisis?: readonly number[]; bloque?: boolean }) {
   const n = dossiers.length;
-  const gauche = Math.ceil(n / 2);
-  const cols = gauche > 3 ? 2 : 1;
   return (
-    <ul className={`dossiers ${autour ? 'autour' : ''}`} data-n={n > 8 ? 'beaucoup' : n > 6 ? 'moyen' : 'peu'} data-cols={cols} data-vote={surChoix ? true : undefined} style={{ '--cols': cols, '--rangs': Math.ceil(gauche / cols), '--n': n } as CSSProperties}>
+    <ul className="dossiers" data-vote={surChoix ? true : undefined} style={{ '--cols': parRang(n) } as CSSProperties}>
       {dossiers.map((d, i) => {
         const s = signe(d.signe);
         const choisi = choisis.includes(d.id);
@@ -71,7 +75,19 @@ export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = fa
               )}
             </span>
             <span className="fiche" data-vide={d.reponse === undefined || undefined}>
-              {d.reponse === undefined ? d.fait && <span className="depose">déposé</span> : d.reponse === null ? <em>sans réponse</em> : <span className="ecrit" style={ampleur(d.reponse)}>{typo(d.reponse)}</span>}
+              {d.reponse === undefined ? d.fait && <span className="depose">déposé</span> : d.reponse === null ? <em>sans réponse</em> : d.elu !== undefined ? (
+                <span className="ecrit elu" style={ampleur(d.reponse)}>
+                  <small>a choisi</small>
+                  <span className="jeton" style={{ '--teinte': signe(d.elu).couleur } as CSSProperties}>
+                    <Signe s={d.elu} />
+                    <span>{d.reponse}</span>
+                  </span>
+                </span>
+              ) : (
+                <span className="ecrit" style={ampleur(d.reponse)}>
+                  {typo(d.reponse)}
+                </span>
+              )}
             </span>
             {tampons.length > 0 && (
               <span className="tampons" style={{ '--t': tampons.length } as CSSProperties} aria-label={`${tampons.length} tampon${tampons.length > 1 ? 's' : ''}`}>
@@ -84,9 +100,10 @@ export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = fa
             )}
             {choisi && (
               <span className="suspect" aria-hidden="true">
-                Suspect
+                <span>Suspect</span>
               </span>
             )}
+            {choisi && <Outil />}
             {!!d.gain && <span className="gain">+{d.gain}</span>}
           </>
         );
@@ -98,9 +115,11 @@ export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = fa
           'data-accuse': d.accuse || undefined,
           'data-imposteur': d.imposteur || undefined,
           'data-hors': d.hors || undefined,
+          // Chaque coup de tampon secoue le dossier : une animation sur deux, pour qu'elle reparte.
+          'data-coup': tampons.length ? tampons.length % 2 : undefined,
         };
         return (
-          <li key={d.id} style={{ '--teinte': s.couleur, ...(autour ? placer(i, n) : {}) } as CSSProperties}>
+          <li key={d.id} style={{ '--teinte': s.couleur, '--penche': `${PENCHE[i % 6]!}deg` } as CSSProperties}>
             {surChoix && !d.hors ? (
               <button type="button" {...props} aria-pressed={choisi} disabled={bloque} onClick={() => surChoix(d.id)}>
                 {contenu}

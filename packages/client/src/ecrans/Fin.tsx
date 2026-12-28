@@ -4,7 +4,7 @@ import { morceaux, type VuePartie } from '@questom/engine';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { Bouton } from '../composants/Bouton.js';
-import { Decor } from '../composants/Decor.js';
+import { Lieu } from '../composants/Lieu.js';
 import { Signe } from '../composants/Signe.js';
 import { lireArchives, type Archive } from '../lib/memoire.js';
 import { signe } from '../lib/signes.js';
@@ -19,7 +19,7 @@ export function Fin({ vue, moi, surRejouer, surSalle, surSortir, attente, bandea
   const titre = haut === bas ? 'Égalité parfaite' : tuGagnes ? 'Tu gagnes !' : gagnants.length > 3 ? `${gagnants.length} gagnants !` : `${liste(gagnants.map((j) => j.nom))} ${gagnants.length > 1 ? 'gagnent' : 'gagne'} !`;
   return (
     <div className="ecran fin">
-      <Decor />
+      <Lieu />
       <header className="barre-simple">
         <LienArcade id="TBP-016" />
         <BoutonSon />

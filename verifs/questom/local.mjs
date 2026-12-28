@@ -70,7 +70,7 @@ for (let tour = 0; tour < 900; tour++) {
     const qui = s.joueurs.find((j) => j.id === m.participants.filter((id) => !m.reponses.some((r) => r.joueur === id))[0]).nom;
     const faux = imposteurs.includes(qui);
     // Le formulaire de l'imposteur a la même allure que les autres, au texte près.
-    const allure = await p.evaluate(() => document.querySelector('.table').outerHTML.replace(/<p class="question"[^>]*>.*?<\/p>/, '').replace(/data-(tour|fait)="true"/g, '').replace(/<ul class="dossiers.*<\/ul>/s, '').replace(/<h1>.*<\/h1>/s, '').replace(/<span class="barre-fin".*?<\/header>/s, ''));
+    const allure = await p.evaluate(() => document.querySelector('.table').outerHTML.replace(/<p class="(question|identite)"[^>]*>.*?<\/p>/g, '').replace(/data-(tour|fait)="true"/g, '').replace(/<ul class="dossiers.*<\/ul>/s, '').replace(/<h1>.*<\/h1>/s, '').replace(/<div class="barre-fin".*?<\/header>/s, ''));
     allures.set(faux ? 'autre' : 'table', allure);
     if (!recharge && deposes === 1) {
       // L'appareil se recharge pendant qu'on écrit : la partie revient, la question non.
