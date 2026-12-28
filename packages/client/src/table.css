@@ -14,7 +14,7 @@
   flex: none;
   display: flex;
   align-items: flex-start;
-  min-height: 10rem;
+  min-height: 11rem;
   padding-bottom: 1.25rem;
   box-shadow: 0 0.5rem 0.8rem rgb(20 38 30 / 0.4);
 }
@@ -215,7 +215,14 @@ button.rond svg {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+}
+/* L'identité reste sous l'en-tête ; la question et sa réponse prennent le milieu. */
+.corps > :first-child:not(.identite),
+.corps > .identite + * {
+  margin-top: auto;
+}
+.corps > :last-child {
+  margin-bottom: auto;
 }
 .identite {
   margin-bottom: 0.7rem;
@@ -747,6 +754,14 @@ button.rond svg {
     display: none;
   }
 }
+/* Fermé : son signe, imprimé sur la chemise. */
+.fiche > .signe {
+  justify-self: center;
+  width: auto;
+  height: min(3.4rem, 74cqh - 1.6rem);
+  color: #8a5f1c;
+  opacity: 0.34;
+}
 .fiche .depose {
   justify-self: center;
   padding: 0.25em 0.4em;
@@ -943,6 +958,7 @@ button.rond svg {
   padding: 0.4rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
 }
 .distributeur {
+  z-index: 1;
   height: 0.85rem;
   margin: 0 -0.35rem -0.5rem;
   border-radius: 0.45rem 0.45rem 0.15rem 0.15rem;
@@ -956,7 +972,7 @@ button.rond svg {
   display: none;
 }
 .mains > .bouton.ticket {
-  animation: imprime 0.42s steps(7) backwards;
+  animation: imprime 0.4s linear backwards;
 }
 @keyframes imprime {
   from {
@@ -1000,27 +1016,27 @@ button.rond svg {
 }
 .table[data-remplit] .a-remplir .question,
 .table[data-forme='table'] .entiere .question {
-  --part: 9.4;
+  --part: 11.5;
   --part-h: 14;
   font-size: clamp(1.125rem, min(var(--part) * 1cqw, var(--part-h) * 1cqh), 3.4rem);
   line-height: 1.12;
 }
 .table[data-remplit] .a-remplir .question[data-taille='m'],
 .table[data-forme='table'] .entiere .question[data-taille='m'] {
-  --part: 8;
+  --part: 9.6;
   --part-h: 11;
 }
 .table[data-remplit] .a-remplir .question[data-taille='l'],
 .table[data-forme='table'] .entiere .question[data-taille='l'] {
-  --part: 6.8;
+  --part: 8.3;
   --part-h: 9;
 }
 .table[data-remplit] .a-remplir .question[data-taille='xl'],
 .table[data-forme='table'] .entiere .question[data-taille='xl'] {
-  --part: 6;
+  --part: 7.3;
   --part-h: 7.6;
 }
-@container feuille (min-height: 26rem) {
+@container feuille (min-height: 23.5rem) {
   .pied {
     display: flex;
   }
@@ -1056,6 +1072,9 @@ button.rond svg {
 }
 .table[data-forme='poche'] .enseigne::before,
 .table[data-forme='poche'] .enseigne::after {
+  display: none;
+}
+.table[data-forme='poche']:is([data-remplit], [data-garde]) :is(.enseigne, .hygiaphone) {
   display: none;
 }
 .table[data-forme='poche'] .poutre {
@@ -1156,10 +1175,10 @@ html[data-basse] .table[data-forme='poche'] {
   .dossiers {
     gap: 0.4rem 0.6rem;
   }
-  .question {
+  .question:not(.a-remplir *) {
     font-size: 1.25rem;
   }
-  .question:is([data-taille='l'], [data-taille='xl']) {
+  .question:is([data-taille='l'], [data-taille='xl']):not(.a-remplir *) {
     font-size: 1.125rem;
   }
 }
@@ -1283,10 +1302,10 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
   grid-area: 3 / 1;
   padding-bottom: calc(0.5rem + env(safe-area-inset-bottom));
 }
-.table[data-forme='couche'] .question {
+.table[data-forme='couche'] .question:not(.a-remplir *) {
   font-size: 1.25rem;
 }
-.table[data-forme='couche'] .question:is([data-taille='l'], [data-taille='xl']) {
+.table[data-forme='couche'] .question:is([data-taille='l'], [data-taille='xl']):not(.a-remplir *) {
   font-size: 1.05rem;
 }
 .table[data-forme='couche'] .chemise {
@@ -1315,12 +1334,12 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
   align-content: center;
 }
 .table[data-forme='couche'][data-remplit] .a-remplir .question {
-  --part: 5.6;
+  --part: 6;
   --part-h: 17;
 }
 .table[data-forme='couche'][data-remplit] .a-remplir .question:is([data-taille='l'], [data-taille='xl']) {
-  --part: 4.4;
-  --part-h: 12;
+  --part: 5;
+  --part-h: 13;
 }
 .table[data-forme='couche'][data-remplit] .notes {
   grid-template-columns: repeat(11, minmax(44px, 1fr));
@@ -1486,19 +1505,19 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
   font-size: 1.7rem;
 }
 .table[data-forme='table'] .entiere .question {
-  --part: 7;
+  --part: 9;
   --part-h: 15;
 }
 .table[data-forme='table'] .entiere .question[data-taille='m'] {
-  --part: 6.4;
+  --part: 8;
   --part-h: 13;
 }
 .table[data-forme='table'] .entiere .question[data-taille='l'] {
-  --part: 5.6;
+  --part: 6.9;
   --part-h: 11;
 }
 .table[data-forme='table'] .entiere .question[data-taille='xl'] {
-  --part: 4.7;
+  --part: 5.8;
   --part-h: 9.6;
 }
 .table[data-forme='table'] .a-remplir:has(.gens, .notes) .question {

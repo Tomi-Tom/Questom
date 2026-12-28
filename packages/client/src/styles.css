@@ -826,6 +826,11 @@ input:checked + .coche .coche-trait {
     display: none;
   }
 }
+@media (max-height: 580px) {
+  .accueil .demonstration header {
+    display: none;
+  }
+}
 /* Téléphone couché : le titre et la démonstration à gauche, les portes à droite. */
 html[data-forme='couche'] .accueil > main {
   display: grid;
@@ -874,7 +879,8 @@ html[data-forme='table'] .accueil .titre {
   z-index: 1;
   --bande: 2rem;
   align-self: start;
-  padding: 5rem calc(var(--bande) + 1.4rem) 1.5rem;
+  padding: 5.4rem calc(var(--bande) + 1.4rem) 1.7rem;
+  box-shadow: 0 1rem 1.6rem rgb(20 14 40 / 0.45);
   rotate: -0.7deg;
   transform-origin: 50% 0;
 }
@@ -890,12 +896,14 @@ html[data-forme='table'] .accueil .titre p {
 }
 html[data-forme='table'] .accueil .demonstration {
   align-self: start;
-  width: 82%;
-  margin: -1.2rem 0 0 14%;
-  padding: 2.9rem 2.2rem 2.2rem;
+  --bord: 2.6rem;
+  width: 88%;
+  height: calc(100% - 0.8rem);
+  margin: -1.2rem 0 0 9%;
+  padding: 2.6rem 4rem 1.6rem;
 }
 html[data-forme='table'] .accueil .demonstration .question {
-  font-size: 1.95rem;
+  font-size: 2.1rem;
 }
 html[data-forme='table'] .accueil .demonstration .ecrit {
   font-size: 2.3rem;
@@ -903,7 +911,14 @@ html[data-forme='table'] .accueil .demonstration .ecrit {
 html[data-forme='table'] .accueil .portes {
   grid-area: 1 / 2 / 3 / 3;
   align-content: center;
-  gap: 1.4rem;
+  gap: 1.3rem;
+  padding-top: 6rem;
+}
+html[data-forme='table'] .porte-local {
+  padding: 1.2rem 1.6rem 1.4rem;
+  background: var(--feuille);
+  box-shadow: 0 0.7rem 1.2rem rgb(20 14 40 / 0.45);
+  rotate: -0.7deg;
 }
 html[data-forme='table'] .porte-local .bouton {
   margin-top: 0.8rem;
@@ -915,7 +930,7 @@ html[data-forme='table'] .porte-ligne h2 {
 .porte-ligne {
   padding: 1.4rem 1.6rem 1.3rem;
   background: var(--feuille);
-  box-shadow: var(--pose);
+  box-shadow: 0 0.7rem 1.2rem rgb(20 38 30 / 0.4);
   rotate: 0.6deg;
 }
 .porte {
@@ -988,8 +1003,14 @@ html[data-forme='table'] .porte-ligne h2 {
   min-height: 52px;
   padding-right: 0.3rem;
   border-radius: 3px 8px 8px 3px;
-  background: var(--chemise);
-  box-shadow: var(--pose);
+  background:
+    linear-gradient(rgb(255 255 255 / 0.4), transparent 0.25rem),
+    linear-gradient(100deg, #e4c07b, #f3dcae 45%, #e6c484);
+  box-shadow:
+    0 2px 0 #b9924b,
+    0 4px 0 #fbf8ee,
+    0 5px 0 #a88040,
+    0 0.6rem 0.7rem rgb(20 38 30 / 0.35);
 }
 .pot {
   display: grid;
@@ -1400,27 +1421,26 @@ html[data-forme='couche'] .accueil .lieu {
   height: 6.5rem;
 }
 html[data-forme='table'] .ecran .lieu {
-  height: 5.6rem;
+  height: 5.4rem;
 }
 html[data-forme='table'] .barre-simple {
-  padding: 0.9rem 1.5rem 0.8rem;
+  margin-bottom: 2.2rem;
+  padding: 0.7rem 1.5rem 0.6rem;
 }
 html[data-forme='table'] .accueil .lieu {
-  height: 47vh;
+  height: 50vh;
 }
 html[data-forme='table'] .accueil :is(.poutre, .hygiaphone) {
   display: block;
 }
 html[data-forme='table'] .accueil .enseigne {
-  top: 2.6rem;
-  left: 80%;
+  top: 2.4rem;
+  left: 78%;
   font-size: 2.6rem;
 }
 html[data-forme='table'] .accueil .hygiaphone {
-  bottom: 2rem;
-  left: 80%;
-  width: 9rem;
+  display: none;
 }
 html[data-forme='table'] .fin .lieu {
-  height: 34vh;
+  height: 30vh;
 }

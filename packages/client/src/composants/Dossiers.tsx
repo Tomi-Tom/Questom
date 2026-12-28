@@ -75,7 +75,13 @@ export function Dossiers({ dossiers, surChoix, choisis = [], bloque = false }: {
               )}
             </span>
             <span className="fiche" data-vide={d.reponse === undefined || undefined}>
-              {d.reponse === undefined ? d.fait && <span className="depose">déposé</span> : d.reponse === null ? <em>sans réponse</em> : d.elu !== undefined ? (
+              {d.reponse === undefined ? (
+                d.fait ? (
+                  <span className="depose">déposé</span>
+                ) : (
+                  <Signe s={d.signe} />
+                )
+              ) : d.reponse === null ? <em>sans réponse</em> : d.elu !== undefined ? (
                 <span className="ecrit elu" style={ampleur(d.reponse)}>
                   <small>a choisi</small>
                   <span className="jeton" style={{ '--teinte': signe(d.elu).couleur } as CSSProperties}>
