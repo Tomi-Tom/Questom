@@ -830,6 +830,10 @@ input:checked + .coche .coche-trait {
   .accueil .demonstration header {
     display: none;
   }
+  .accueil > main {
+    gap: 0.6rem;
+    padding-bottom: 0.2rem;
+  }
 }
 /* Téléphone couché : le titre et la démonstration à gauche, les portes à droite. */
 html[data-forme='couche'] .accueil > main {
@@ -1308,6 +1312,16 @@ html[data-forme='table'] .salle .depart {
 .archives {
   margin-top: 0.7rem;
 }
+/* Un titre posé sur la vitre : sur sa plaque. */
+html[data-forme='table'] .archives h2 {
+  width: fit-content;
+  padding: 0.3rem 1rem 0.4rem;
+  border: 0.14rem solid #fff;
+  border-radius: 0.3rem;
+  outline: 0.2rem solid #2b2350;
+  background: #2b2350;
+  color: #fff;
+}
 .archives h2 {
   margin-bottom: 0.6rem;
 }
@@ -1382,7 +1396,7 @@ html[data-forme='table'] .classement[data-long] li {
 html[data-forme='table'] .archives {
   max-height: 58vh;
   overflow-y: auto;
-  padding: 0.2rem 0.4rem 0.5rem 0;
+  padding: 0.4rem 0.4rem 0.9rem 0.3rem;
 }
 html[data-forme='table'] .fin .depart:only-of-type {
   align-self: center;

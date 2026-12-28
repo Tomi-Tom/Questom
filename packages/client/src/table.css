@@ -201,6 +201,7 @@ button.rond svg {
 .service strong {
   color: var(--encre);
   font-size: 1.05rem;
+  font-stretch: 86%;
   line-height: 1.12;
 }
 .numero {
@@ -725,7 +726,7 @@ button.rond svg {
   justify-items: center;
   gap: 0.2rem;
   font-family: var(--lettre);
-  font-size: clamp(max(0.9375rem, 15px), min((var(--large) - 2.4rem) / (var(--l) * 0.56), (var(--haut) - 1.2rem) / 1.5), var(--plafond-elu, 1.5rem));
+  font-size: clamp(max(0.9375rem, 15px), min((var(--large) - 3.2rem) / (var(--l) * 0.56), (var(--haut) - 1.2rem) / 1.5), var(--plafond-elu, 1.5rem));
 }
 .elu small {
   color: var(--encre-douce);
@@ -844,6 +845,16 @@ button.rond svg {
   bottom: -0.35rem;
   display: flex;
 }
+/* À six ou moins, les tampons se rangent à côté de l'onglet, sans toucher à la réponse. */
+.table[data-gens='peu'] .tampons {
+  --place: 42cqw;
+  top: -0.55rem;
+  bottom: auto;
+}
+.table:not([data-gens='peu']) .dossier[data-coup] .fiche > .ecrit {
+  --perdu: 3.4rem;
+  padding-bottom: 1.1rem;
+}
 .tampons .rond {
   place-items: center;
   --d: 1.85rem;
@@ -851,7 +862,7 @@ button.rond svg {
   width: var(--d);
   height: var(--d);
   /* Autant de tampons qu'il en faut, sans sortir du dossier. */
-  margin-left: min(-0.35rem, (100cqw - 0.9rem - var(--d)) / max(1, var(--t) - 1) - var(--d));
+  margin-left: min(-0.35rem, (var(--place, 100cqw - 0.9rem) - var(--d)) / max(1, var(--t) - 1) - var(--d));
   border: 3px solid var(--tampon);
   border-radius: 50%;
   background: rgb(255 255 255 / 0.86);
@@ -1035,6 +1046,26 @@ button.rond svg {
 .table[data-forme='table'] .entiere .question[data-taille='xl'] {
   --part: 7.3;
   --part-h: 7.6;
+}
+/* De la place à revendre : on écrit plus gros. */
+@container feuille (min-height: 30rem) and (max-width: 32rem) {
+  .table[data-remplit] .a-remplir .question {
+    --part: 14;
+  }
+  .table[data-remplit] .a-remplir .question[data-taille='m'] {
+    --part: 12;
+  }
+  .table[data-remplit] .a-remplir .question[data-taille='l'] {
+    --part: 10.4;
+  }
+  .table[data-remplit] .a-remplir .question[data-taille='xl'] {
+    --part: 8.8;
+  }
+}
+@container feuille (min-height: 16.5rem) {
+  .table[data-forme='table'] .commune .pied {
+    display: flex;
+  }
 }
 @container feuille (min-height: 23.5rem) {
   .pied {
@@ -1639,16 +1670,16 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
   font-size: 1.25rem;
 }
 .table[data-forme='table'] .comparaison .question {
-  font-size: clamp(1.2rem, min(7.6cqw, 17cqh), 3.2rem);
+  font-size: clamp(1.2rem, min(11cqw, 17cqh), 3.6rem);
 }
 .table[data-forme='table'] .comparaison .question[data-taille='m'] {
-  font-size: clamp(1.2rem, min(7cqw, 14cqh), 3rem);
+  font-size: clamp(1.2rem, min(9.6cqw, 14cqh), 3.2rem);
 }
 .table[data-forme='table'] .comparaison .question[data-taille='l'] {
-  font-size: clamp(1.2rem, min(6.4cqw, 12cqh), 2.6rem);
+  font-size: clamp(1.2rem, min(8.2cqw, 12cqh), 2.8rem);
 }
 .table[data-forme='table'] .comparaison .question[data-taille='xl'] {
-  font-size: clamp(1.15rem, min(5.8cqw, 10cqh), 2.2rem);
+  font-size: clamp(1.15rem, min(7cqw, 10cqh), 2.4rem);
 }
 .table[data-forme='table'] .comparaison .verdict {
   top: auto;
@@ -1697,7 +1728,7 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
   gap: 0.45rem;
   width: 11.2rem;
   min-height: 7.4rem;
-  padding: 1rem 0.9rem 1.3rem;
+  padding: 1.5rem 0.9rem 1.4rem;
   font-size: 1.4rem;
   transform-origin: 50% 0;
 }
@@ -1747,7 +1778,7 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
 }
 .table[data-forme='table'] .dossiers li {
   flex: 0 1 calc((100% - (var(--cols) - 1) * 1.4rem) / var(--cols) - 0.1px);
-  max-width: 19rem;
+  max-width: 20rem;
   height: var(--rang);
   rotate: var(--penche);
 }
@@ -1802,6 +1833,18 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
 }
 .table[data-forme='table'] .suspect {
   font-size: 1.35rem;
+}
+.table[data-forme='table']:not([data-gens='peu']) .suspect {
+  padding: 0.16em 0.45em;
+}
+.table[data-forme='table']:not([data-gens='peu']) .suspect span {
+  display: none;
+}
+.table[data-forme='table']:not([data-gens='peu']) .suspect::before {
+  content: '!';
+}
+.table[data-phase='vote'] .dossiers {
+  z-index: 3;
 }
 .table[data-forme='table'] .outil {
   top: -6.4rem;

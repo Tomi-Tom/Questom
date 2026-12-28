@@ -73,6 +73,8 @@ export async function appareil(b, t, { options = null, depart = '', calme = fals
     const l = typeof sel === 'string' ? p.locator(sel).first() : sel.first();
     await l.waitFor({ state: 'visible', timeout: 12000 });
     await l.evaluate((e) => { if (e.closest('.ecran,.feuillet-corps')) e.scrollIntoView({ block: 'center' }); });
+    // Un ticket qui sort de sa fente se prend quand il est sorti.
+    await l.evaluate((e) => Promise.race([Promise.all(e.getAnimations().map((a) => a.finished.catch(() => 0))), new Promise((f) => setTimeout(f, 2500))]));
     let r = await l.boundingBox();
     // Ce qui bouge encore ne se vise pas.
     for (let i = 0; i < 20; i++) { await p.waitForTimeout(40); const q = await l.boundingBox(); if (q && Math.abs(q.y - r.y) < 0.5 && Math.abs(q.x - r.x) < 0.5) break; r = q ?? r; }

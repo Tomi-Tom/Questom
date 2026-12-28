@@ -569,11 +569,13 @@ const Chemise = ({ joueur, mot }: { joueur: Joueur; mot: string }) => (
 
 /** La question, face contre table : le même dos pour tout le monde. */
 const Verso = ({ aveugle }: { aveugle: boolean }) => (
-  <Formulaire className="verso">
-    <span className="verso-tampon" aria-hidden="true">
-      Confidentiel
-    </span>
-    <p>{aveugle ? 'Personne ne voit la question avant la fin du vote.' : 'La question est de l’autre côté.'}</p>
+  <Formulaire className="entiere verso">
+    <div className="corps">
+      <span className="verso-tampon" aria-hidden="true">
+        Confidentiel
+      </span>
+      <p>{aveugle ? 'Personne ne voit la question avant la fin du vote.' : 'La question est de l’autre côté.'}</p>
+    </div>
   </Formulaire>
 );
 
