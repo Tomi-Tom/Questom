@@ -1,52 +1,45 @@
 /**
- * La table, la même sur un seul appareil et en ligne : la feuille au milieu, les convives
- * autour, l'addition et le crayon sous la main. Chaque phase change ce qu'on fait, jamais
- * l'endroit où on le fait.
+ * Le guichet, le même sur un seul appareil et en ligne : le formulaire au milieu, les dossiers
+ * autour, le ticket à prendre en bas. Chaque étape change ce qu'on fait, jamais l'endroit où on
+ * le fait. Rien, sur cet écran, ne distingue l'imposteur des autres avant la comparaison.
  */
 import { BoutonSon } from '@tombp/arcade';
-import { TENTATIVE_MAX, combienDesigner, type Action, type Scrutin, type VuePartie } from '@questom/engine';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { TENTATIVE_MAX, combienDesigner, type Action, type Joueur, type Scrutin, type Valeur, type VuePartie } from '@questom/engine';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 
-import { useCourt, useClavier, useEcranAllume, useForme, vibrer } from '../lib/ecran.js';
-import { enregistrerDessin } from '../lib/image.js';
-import { useRaccourcis } from '../lib/raccourcis.js';
+import { useClavier, useEcranAllume, useForme, vibrer } from '../lib/ecran.js';
+import { useMaintien } from '../lib/maintien.js';
+import { archiver } from '../lib/memoire.js';
+import { useRaccourcis, useToucheMaintenue } from '../lib/raccourcis.js';
 import { useDepouillement } from '../lib/scene.js';
+import { signe } from '../lib/signes.js';
 import { sons } from '../lib/sons.js';
-import { ampleur, liste, morceau, nomDe, nomsDe, pluriel, typo } from '../lib/textes.js';
-import type { TraitVif } from '../lib/vif.js';
-import { garderDessin } from '../lib/galerie.js';
-import { Addition } from './Addition.js';
+import { direReponse, liste, nomDe, nomsDe, typo } from '../lib/textes.js';
 import { Bouton } from './Bouton.js';
-import { Convives, type Place } from './Convives.js';
-import { Crayon } from './Crayon.js';
+import { Comparaison, useComparaison } from './Comparaison.js';
 import { Decor } from './Decor.js';
-import { Feuille } from './Feuille.js';
+import { Dossiers, type Dossier } from './Dossiers.js';
 import { Feuillet } from './Feuillet.js';
+import { Formulaire, Question } from './Formulaire.js';
+import { Reponse, remplie } from './Reponse.js';
 import { Signe } from './Signe.js';
-
-export type ActionTable = Exclude<Action, { t: 'poser' }>;
 
 export interface TableProps {
   vue: VuePartie;
   /** On se passe un seul appareil. */
   partage: boolean;
-  vif: TraitVif;
-  decale: boolean;
-  jouer: (a: ActionTable) => void;
-  /** La ligne en cours est bonne : elle reste. */
-  poser: () => void;
-  effacer: () => void;
-  surTrace?: ((p: number[], debut: boolean) => void) | undefined;
+  jouer: (a: Action) => void;
   /** Mène la table : c'est lui qui lance la suite. */
   hote: boolean;
   nomHote?: string;
   surSuite: () => void;
   surFinir: () => void;
+  /** Le temps est écoulé, sur un seul appareil. */
+  surTemps?: () => void;
   absents?: readonly number[];
   /** L'instant où le temps s'arrête (en ligne). */
   echeance?: number | null;
-  /** Le temps est écoulé (un seul appareil). */
-  surTemps?: () => void;
   surPasser?: (() => void) | null;
   bandeau?: ReactNode;
   erreur?: ReactNode;
@@ -55,252 +48,289 @@ export interface TableProps {
 }
 
 export function Table(props: TableProps) {
-  const { vue, partage, vif, jouer, bloque = false } = props;
+  const { vue, partage, jouer, hote, bloque = false } = props;
   const moi = vue.moi?.id ?? null;
   const forme = useForme();
   const clavier = useClavier();
   useEcranAllume();
-  const signeDe = useCallback((id: number) => vue.joueurs.find((j) => j.id === id)?.signe ?? 0, [vue.joueurs]);
-  const nommer = useCallback((id: number) => nomDe(vue, id), [vue]);
+  const nom = (id: number) => nomDe(vue, id);
 
   // ─── Le dépouillement se joue ici, une fois, même si la partie a déjà avancé ───
-  const [vus, setVus] = useState(vue.scrutins.length);
-  const scrutin: Scrutin | null = vue.scrutins[vus] ?? null;
-  const scene = useDepouillement(scrutin);
-  const phase = scrutin ? 'depouillement' : vue.phase;
-  useEffect(() => {
-    if (vue.scrutins.length < vus) setVus(vue.scrutins.length);
-  }, [vue.scrutins.length, vus]);
+  const [vus, setVus] = useState({ tirage: vue.tirage, n: vue.scrutins.length });
+  const dejaVus = vus.tirage === vue.tirage ? vus.n : 0;
+  const scrutin: Scrutin | null = vue.scrutins[dejaVus] ?? null;
+  const scene = useDepouillement(scrutin, `${vue.tirage}-${dejaVus}`);
+  const phase = scrutin ? 'depouillement' : vue.phase === 'fin' ? 'bilan' : vue.phase;
+  const etape = `${vue.tirage}|${phase}|${vue.commune !== null}|${vue.scrutins.length}|${partage ? moi : ''}`;
 
-  const etape = `${vue.manche}|${phase}|${vue.tour}|${vue.rang}|${vue.scrutins.length}|${partage ? moi : ''}`;
-
-  // ─── On se passe l'appareil : rien ne démarre avant que la bonne personne l'ait ───
+  // ─── On se passe l'appareil : rien ne s'affiche avant que la bonne personne l'ait ───
   const [pris, setPris] = useState('');
-  const aGarder = partage && ((phase === 'vote' && vue.options.vote === 'secret') || (phase === 'dessin' && vue.options.temps > 0));
+  const aGarder = partage && moi !== null && (phase === 'reponse' || (phase === 'vote' && vue.options.vote === 'secret'));
   const garde = aGarder && pris !== etape;
 
-  const [choix, setChoix] = useState<number[]>([]);
-  // « J'ai lu » ne vaut que pour l'étape où on l'a dit : rien à remettre à zéro après coup.
-  const [luA, setLuA] = useState('');
-  const lu = luA === etape;
-  const [regarde, setRegarde] = useState<number | null>(null);
-  const [survole, setSurvole] = useState<number | null>(null);
-  const [rejeu, setRejeu] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
+  // ─── Ma réponse, tant qu'elle n'est pas déposée ───
+  const [brouillon, setBrouillon] = useState<{ de: string; v: Valeur }>({ de: '', v: null });
+  const cleReponse = `${vue.tirage}|${moi}`;
+  const valeur = brouillon.de === cleReponse ? brouillon.v : null;
+  const [corrige, setCorrige] = useState('');
+  const deposee = phase === 'reponse' && vue.moi?.reponse !== undefined;
+  const remplit = phase === 'reponse' && moi !== null && !garde && (!deposee || corrige === cleReponse);
+  const champ = useRef<HTMLInputElement>(null);
+  const deposer = () => {
+    if (!remplit || bloque || !remplie(valeur)) return;
+    sons.deposer();
+    setCorrige('');
+    jouer({ t: 'repondre', valeur });
+  };
+
+  const [choix, setChoix] = useState<{ de: string; ids: number[] }>({ de: '', ids: [] });
+  const choisis = choix.de === etape ? choix.ids : [];
   const [recompte, setRecompte] = useState(false);
-  useEffect(() => {
-    setChoix([]);
-    setRegarde(null);
-    setSurvole(null);
-    setNote(null);
-    setRecompte(false);
-    if (phase !== 'dessin' || vif.de !== vue.aQui) vif.effacer();
-  }, [etape]);
 
-  const aMoi = vue.aQui !== null && vue.aQui === moi;
-  const dessine = phase === 'dessin' && aMoi && !garde;
-  const etatVif = useSyncExternalStore(vif.abonner, vif.etat);
-  const leve = dessine && etatVif.split('|')[2] === '1';
-
-  // Un petit signe quand mon tour arrive, sur mon propre appareil.
+  // Mon tour arrive, sur mon propre appareil : on appelle mon numéro.
   const annonce = useRef('');
+  const aFaire = !partage && moi !== null && ((phase === 'reponse' && !deposee) || (phase === 'vote' && vue.attendus.includes(moi)));
   useEffect(() => {
-    if (partage || !dessine || annonce.current === etape) return;
+    if (!aFaire || annonce.current === etape) return;
     annonce.current = etape;
     sons.toi();
     vibrer([30, 50, 30]);
-  }, [dessine, etape, partage]);
+  }, [aFaire, etape]);
   useEffect(() => {
-    if (phase !== 'bilan') return;
-    garderDessin(vue);
-    const t = window.setTimeout(() => setRejeu((r) => r + 1), 900);
-    return () => window.clearTimeout(t);
-  }, [phase, vue.manche]);
+    if (vue.commune !== null && vue.phase === 'lecture') sons.papier();
+  }, [vue.commune, vue.phase]);
+
+  // L'appareil tourné, posé, ou l'application quittée : le formulaire se referme. Le brouillon attend.
+  useEffect(() => {
+    if (!partage || garde || phase !== 'reponse') return;
+    const largeur = window.innerWidth;
+    const fermer = () => setPris('');
+    const surTaille = () => window.innerWidth !== largeur && fermer();
+    const surVisible = () => document.hidden && fermer();
+    window.addEventListener('pagehide', fermer);
+    window.addEventListener('orientationchange', fermer);
+    window.addEventListener('resize', surTaille);
+    document.addEventListener('visibilitychange', surVisible);
+    return () => {
+      window.removeEventListener('pagehide', fermer);
+      window.removeEventListener('orientationchange', fermer);
+      window.removeEventListener('resize', surTaille);
+      document.removeEventListener('visibilitychange', surVisible);
+    };
+  }, [partage, garde, phase, etape]);
 
   // ─── Le temps ───
-  const [depart, setDepart] = useState<number | null>(null);
-  const fin = phase !== 'dessin' ? null : partage ? (garde || depart === null || vue.options.temps === 0 ? null : depart + vue.options.temps * 1000) : (props.echeance ?? null);
-  const surTemps = useRef(props.surTemps);
-  surTemps.current = props.surTemps;
+  const discute = phase === 'lecture' && (vue.commune !== null || vue.options.commune === 'apres');
+  const secondes = phase === 'reponse' ? vue.options.tempsReponse : discute ? vue.options.tempsDebat : 0;
+  // Refermer et rouvrir son formulaire ne redonne pas de temps.
+  const [depart, setDepart] = useState({ de: '', a: 0 });
   useEffect(() => {
-    if (!partage || fin === null) return;
-    const t = window.setTimeout(() => surTemps.current?.(), Math.max(0, fin - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [partage, fin]);
-  const prendre = () => {
-    setPris(etape);
-    setDepart(Date.now());
+    if (partage && discute) setDepart((d) => (d.de === etape ? d : { de: etape, a: Date.now() }));
+  }, [partage, discute, etape]);
+  const fin = secondes === 0 ? null : partage ? (garde || depart.de !== etape ? null : depart.a + secondes * 1000) : (props.echeance ?? null);
+  const surLaFin = useRef(() => {});
+  surLaFin.current = () => {
+    // Ce qui est commencé part tout seul : on ne perd pas une réponse pour une seconde.
+    if (remplit && remplie(valeur)) deposer();
+    else if (partage) props.surTemps?.();
   };
+  useEffect(() => {
+    if (fin === null) return;
+    const t = window.setTimeout(() => surLaFin.current(), Math.max(0, fin - Date.now()));
+    return () => window.clearTimeout(t);
+  }, [fin, etape]);
 
-  // ─── Les gestes ───
+  const prendre = () => {
+    // Le champ doit exister pendant le geste : c'est la condition pour que le clavier s'ouvre.
+    flushSync(() => {
+      setPris(etape);
+      setDepart((d) => (d.de === etape ? d : { de: etape, a: Date.now() }));
+    });
+    champ.current?.focus();
+  };
+  // À l'ordinateur, le champ est prêt sans cliquer.
+  useEffect(() => {
+    if (remplit && clavier) champ.current?.focus();
+  }, [remplit, clavier, etape]);
+
+  // ─── Le vote ───
   const aDesigner = moi === null ? 0 : combienDesigner(vue.aDesigner, vue.candidats, moi);
+  const libre = vue.aDesigner === 0;
   const peutVoter = phase === 'vote' && moi !== null && vue.attendus.includes(moi) && !garde;
-  const designer = (id: number) => {
-    sons.saliere();
-    setChoix((c) => (c.includes(id) ? c.filter((x) => x !== id) : aDesigner === 1 ? [id] : c.length < aDesigner ? [...c, id] : [...c.slice(1), id]));
+  const votePret = libre ? choisis.length > 0 || vue.options.zero : choisis.length === aDesigner;
+  const tamponner = (id: number) => {
+    sons.tampon();
+    vibrer(20);
+    setChoix((c) => {
+      const l = c.de === etape ? c.ids : [];
+      const ids = l.includes(id) ? l.filter((x) => x !== id) : libre ? [...l, id] : aDesigner === 1 ? [id] : l.length < aDesigner ? [...l, id] : [...l.slice(1), id];
+      return { de: etape, ids };
+    });
   };
   const voter = () => {
-    if (choix.length === aDesigner) jouer({ t: 'voter', pour: choix });
+    if (peutVoter && votePret && !bloque) jouer({ t: 'voter', pour: choisis });
   };
-  const poser = () => {
-    sons.poser();
-    props.poser();
+
+  // ─── La comparaison ───
+  const { bilan } = vue;
+  const temps = useComparaison(phase === 'bilan', `${vue.tirage}`, bilan?.imposteurs.length === 0);
+  const revele = phase === 'bilan' && temps === 3;
+  useEffect(() => {
+    if (phase === 'bilan' && bilan) archiver({ manche: vue.manche, bilan, noms: nomsDe(vue, bilan.imposteurs) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, vue.tirage]);
+
+  const continuer = () => {
+    setRecompte(false);
+    setVus({ tirage: vue.tirage, n: dejaVus + 1 });
   };
-  const refaire = () => {
+  const versVote = () => {
     sons.papier();
-    props.effacer();
+    jouer({ t: 'scruter' });
   };
-  const continuer = () => setVus((v) => v + 1);
-  const lire = () => {
-    sons.papier();
-    jouer({ t: 'lu' });
-  };
-  const dejaLu = moi !== null && phase === 'distribution' && !vue.attendus.includes(moi);
-  const enregistrer = async () => setNote(await enregistrerDessin(vue));
+
+  const maintien = useMaintien(sons.papier);
+  const relit = !partage && moi !== null && ((phase === 'reponse' && !remplit) || phase === 'lecture');
+  useToucheMaintenue(maintien, clavier && relit);
 
   let entree: (() => void) | null = null;
   if (garde) entree = prendre;
+  else if (remplit) entree = remplie(valeur) ? deposer : null;
+  else if (phase === 'lecture' && hote) entree = discute ? versVote : () => jouer({ t: 'montrer' });
+  else if (peutVoter) entree = votePret ? voter : null;
   else if (phase === 'depouillement') entree = scene.fini ? continuer : null;
-  else if (phase === 'distribution') entree = lu && !dejaLu ? lire : null;
-  else if (leve) entree = poser;
-  else if (peutVoter && choix.length === aDesigner) entree = voter;
-  else if (phase === 'bilan' && props.hote) entree = props.surSuite;
-  useRaccourcis(clavier && !bloque && !recompte, { Enter: entree, z: leve ? refaire : null }, etape + String(leve) + String(garde) + String(scene.fini));
+  else if (revele && hote) entree = props.surSuite;
+  const chiffres = remplit && vue.forme === 'note' ? Object.fromEntries(Array.from({ length: 10 }, (_, n) => [String(n), () => setBrouillon({ de: cleReponse, v: n })])) : {};
+  useRaccourcis(clavier && !bloque && !recompte, { Enter: entree, ...chiffres }, `${etape}${garde}${scene.fini}${temps}`);
 
-  // ─── Les places ───
-  const enAvant = phase === 'dessin' && vue.aQui === moi ? null : (survole ?? regarde);
-  const montrePoints = phase === 'bilan' || vue.manche > 1;
-  const places: Place[] = vue.joueurs
+  // ─── Les dossiers ───
+  const votants = phase === 'depouillement' && scrutin ? scrutin.votes.flatMap((v) => v.pour.map((pour) => ({ de: v.de, pour }))).slice(0, scene.voix) : [];
+  const derniers = phase === 'bilan' ? (vue.scrutins.at(-1)?.votes ?? []).flatMap((v) => v.pour.map((pour) => ({ de: v.de, pour }))) : [];
+  const signeDe = (id: number) => vue.joueurs.find((j) => j.id === id)?.signe ?? 0;
+  const montrePoints = phase === 'bilan' ? temps === 3 : vue.manche > 1 && phase !== 'depouillement';
+  const dossiers: Dossier[] = vue.joueurs
     .filter((j) => !j.parti || vue.participants.includes(j.id))
     .map((j) => {
-      const p: Place = { id: j.id, nom: j.nom, signe: j.signe, moi: !partage && j.id === moi, absent: j.parti || (props.absents ?? []).includes(j.id) };
-      if (montrePoints && phase !== 'depouillement') p.points = j.points;
-      if (p.absent) p.note = j.parti ? 'parti de table' : 'absent';
-      else if (p.moi) p.note = 'toi';
-      if (!vue.participants.includes(j.id)) p.note = 'à la prochaine';
-      if (phase === 'distribution') p.fait = !vue.attendus.includes(j.id);
-      if (phase === 'dessin') {
-        p.tour = j.id === vue.aQui;
-        p.fait = vue.ordre.indexOf(j.id) < vue.rang;
-      }
+      const d: Dossier = { id: j.id, nom: j.nom, signe: j.signe, absent: j.parti || (props.absents ?? []).includes(j.id) };
+      const joue = vue.participants.includes(j.id);
+      if (!joue) d.note = 'à la prochaine';
+      else if (d.absent) d.note = j.parti ? 'parti' : 'absent';
+      else if (!partage && j.id === moi) d.note = 'toi';
+      const r = vue.reponses.find((x) => x.joueur === j.id);
+      if (r) d.reponse = direReponse(vue, r.valeur);
+      if (montrePoints) d.points = j.points;
+      if (phase === 'reponse' && joue) d.fait = !vue.attendus.includes(j.id);
+      if (partage && (phase === 'reponse' || phase === 'vote')) d.tour = j.id === moi;
       if (phase === 'vote') {
-        p.hors = peutVoter && (j.id === moi || !vue.candidats.includes(j.id));
-        p.fait = !vue.attendus.includes(j.id);
-        const voix = vue.bulletins.filter((b) => b.pour.includes(j.id)).map((b) => signeDe(b.de) as number | null);
-        if (choix.includes(j.id) && moi !== null) voix.push(signeDe(moi));
-        p.voix = voix;
-        if (p.fait && !partage && !p.absent) p.note = 'a voté';
+        d.hors = peutVoter && (j.id === moi || !vue.candidats.includes(j.id));
+        d.tampons = vue.bulletins.filter((b) => b.pour.includes(j.id)).map((b) => signeDe(b.de));
+        if (!partage && joue && !d.absent && !vue.attendus.includes(j.id)) d.note = 'a voté';
       }
       if (scrutin) {
-        p.voix = scrutin.votes
-          .flatMap((v) => v.pour.map((pour) => ({ de: v.de, pour })))
-          .slice(0, scene.voix)
-          .filter((v) => v.pour === j.id)
-          .map((v) => (v.de < 0 ? null : signeDe(v.de)));
-        p.coupable = scene.fini && scrutin.coupables.includes(j.id);
-        p.innocent = scene.fini && scrutin.accuses.includes(j.id) && !p.coupable;
-        p.tour = scene.accuse && (scrutin.accuses.length ? scrutin.accuses : scrutin.egalite).includes(j.id);
-      } else if (vue.demasques.includes(j.id)) p.coupable = true;
-      if (phase === 'chance') p.tour = j.id === vue.aQui;
-      if (phase === 'bilan' && vue.bilan) {
-        p.coupable = vue.bilan.imposteurs.includes(j.id);
-        const g = vue.bilan.points.find((x) => x.joueur === j.id);
-        if (g) p.gain = g.gain;
-        p.note = p.coupable ? 'traître' : p.absent ? p.note : undefined;
+        d.tampons = votants.filter((v) => v.pour === j.id).map((v) => (v.de < 0 ? null : signeDe(v.de)));
+        d.accuse = scene.accuse && (scrutin.accuses.length ? scrutin.accuses : scrutin.egalite).includes(j.id);
       }
-      return p;
+      if (phase === 'chance') {
+        d.tour = vue.attendus.includes(j.id);
+        d.imposteur = vue.chances.some((c) => c.joueur === j.id);
+      }
+      if (phase === 'bilan') {
+        d.tampons = derniers.filter((v) => v.pour === j.id).map((v) => (v.de < 0 ? null : signeDe(v.de)));
+        if (temps >= 2) d.imposteur = bilan!.imposteurs.includes(j.id);
+        if (temps === 3) d.gain = bilan!.points.find((x) => x.joueur === j.id)?.gain;
+      }
+      return d;
     });
 
-  const dit = consigne(props, phase, { garde, leve, peutVoter, aDesigner, scrutin, scene, dejaLu, lu });
-  const regarder = (phase === 'dessin' || phase === 'chance') && aMoi ? undefined : phase === 'distribution' || phase === 'depouillement' ? undefined : (id: number) => setRegarde((r) => (r === id ? null : id));
-  const main = useMemo(
-    () => (dessine && moi !== null && !bloque ? { id: moi, signe: signeDe(moi), encre: vue.options.encre, decale: props.decale, surTrace: props.surTrace } : null),
-    [dessine, moi, bloque, signeDe, vue.options.encre, props.decale, props.surTrace],
-  );
-  const attendu = vue.aQui ?? moi;
-  const rates = phase === 'bilan' ? vue.chances.filter((c) => c.texte && !c.juste) : [];
-  const court = useCourt();
-  const enTrois = forme !== 'table' && (court || places.length > 6 || phase === 'bilan');
-  // Une étape neuve se lit depuis le haut : le dessin d'abord.
+  const dit = consigne(props, phase, { garde, remplit, deposee, peutVoter, aDesigner, libre, scrutin, scene, temps, discute });
+  const rates = revele ? vue.chances.filter((c) => c.texte && !c.juste) : [];
+  const joueurs = vue.joueurs.filter((j) => vue.participants.includes(j.id));
   const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (page.current) page.current.scrollTop = 0;
-  }, [phase, vue.manche]);
-  const dits = phase === 'bilan' ? essais(vue) : [];
-  const propose = dits.length > 0 && <p className="essai">{typo(dits.join(' '))}</p>;
-  const souvenirs = (
-    <>
-      <Bouton genre="papier" onClick={() => setRejeu((r) => r + 1)}>
-        Revoir
-      </Bouton>
-      <Bouton genre="papier" onClick={() => void enregistrer()}>
-        Garder l’image
-      </Bouton>
-    </>
+  }, [etape]);
+
+  const relire = (
+    <div className="relire">
+      <button type="button" className="relire-prise" {...maintien.prise} aria-pressed={maintien.ouvert}>
+        {maintien.ouvert ? 'Relâche pour cacher' : 'Maintiens pour relire ta question'}
+      </button>
+    </div>
   );
 
-  return (
-    <div className={`table ${enTrois ? 'trois' : ''}`} ref={page} data-phase={phase} data-garde={garde || undefined} data-leve={leve || undefined} data-forme={forme} data-gens={places.length > 6 ? 'beaucoup' : 'peu'} style={{ '--par-deux': Math.ceil(places.length / 2), '--par-trois': Math.ceil(places.length / 3), '--file': Math.max(4, Math.ceil(places.length / 2)) } as CSSProperties}>
-      <Decor />
-      <header className="barre">
-        <button type="button" className="rond" onClick={props.surMenu} aria-label="Menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 7 C9 6 15 8 20 6.6 M4 12.4 C9 11.4 15 13 20 12 M4 17.6 C9 16.8 15 18.4 20 17.2" />
-          </svg>
-        </button>
-        <div className="consigne" role="status" aria-live="polite">
-          {dit.signe !== undefined && <Signe s={dit.signe} />}
-          <h1>{typo(dit.titre)}</h1>
-          <p>{typo(dit.detail)}</p>
-        </div>
-        <div className="barre-fin">
-          {fin !== null && <Chrono fin={fin} />}
-          {forme === 'table' && <BoutonSon />}
-        </div>
-      </header>
-      {props.bandeau}
-
-      <Convives
-        places={places}
-        genre={forme === 'table' ? 'ronde' : phase === 'dessin' || phase === 'distribution' || phase === 'chance' ? 'rangee' : 'grille'}
-        surChoix={peutVoter ? designer : regarder}
-        choisis={peutVoter ? choix : regarde !== null ? [regarde] : []}
-        geste={peutVoter ? 'Désigner' : 'Voir les lignes de'}
-        surSurvol={peutVoter || regarder ? setSurvole : undefined}
-      />
-
-      <div className="centre">
-        <Feuille
-          traits={vue.traits}
-          signeDe={signeDe}
-          nomDe={nommer}
-          vif={vif}
-          main={main}
-          enAvant={enAvant}
-          rejeu={rejeu}
-          legende={vue.traits.length ? `Le dessin : ${pluriel(vue.traits.length, 'ligne')}` : 'La feuille est vide'}
-        >
-          {phase === 'distribution' && moi !== null && !dejaLu && <Addition key={`${vue.manche}-${moi}`} vue={vue} grande surLu={() => setLuA(etape)} />}
-          {phase === 'chance' && aMoi && <Tentative key={moi} surDire={(texte) => jouer({ t: 'deviner', texte })} surRenoncer={() => jouer({ t: 'renoncer' })} bloque={bloque} />}
-          {enAvant !== null && phase !== 'depouillement' && <span className="feuille-legende">{typo(`Les lignes de ${nomDe(vue, enAvant)}`)}</span>}
-        </Feuille>
-      </div>
-
-      <div className="cote-addition">
-        {phase === 'bilan' && vue.bilan ? (
+  // ─── Le formulaire, au milieu ───
+  let centre: ReactNode;
+  if (phase === 'bilan' && bilan) {
+    centre = <Comparaison bilan={bilan} noms={nomsDe(vue, bilan.imposteurs)} temps={temps} verdict={verdictDe(vue)} />;
+  } else if (garde && moi !== null) {
+    centre = <Chemise joueur={vue.joueurs.find((j) => j.id === moi)!} mot={phase === 'vote' ? 'Vote secret' : 'Formulaire à remplir'} />;
+  } else if (remplit) {
+    centre = (
+      <Formulaire className="a-remplir" entete={<span>{`Question ${vue.manche}`}</span>}>
+        <Question texte={vue.moi!.question} />
+        <Reponse forme={vue.forme} unite={vue.unite} valeur={valeur} surValeur={(v) => setBrouillon({ de: cleReponse, v })} surValider={deposer} joueurs={joueurs} champ={champ} bloque={bloque} />
+      </Formulaire>
+    );
+  } else if (maintien.ouvert && relit) {
+    centre = (
+      <Formulaire className="relu" entete={<span>Ta question</span>}>
+        <Question texte={vue.moi!.question} />
+      </Formulaire>
+    );
+  } else if (phase === 'reponse') {
+    centre = (
+      <Formulaire className="depose" entete={<span>{`Question ${vue.manche}`}</span>}>
+        {vue.moi ? (
           <>
-            <div className="mot-revele">
-              <p>Le mot</p>
-              <strong data-ampleur={ampleur(vue.bilan.mot)} style={{ '--l': morceau(vue.bilan.mot), '--n': vue.bilan.mot.length } as CSSProperties}>{vue.bilan.mot}</strong>
-              {forme === 'table' && propose}
-            </div>
-            {forme !== 'table' && <div className="souvenirs">{souvenirs}</div>}
-            {forme !== 'table' && propose}
+            <p className="petit">Ta réponse</p>
+            <p className="ecrit">{typo(direReponse(vue, vue.moi.reponse ?? null) ?? 'sans réponse')}</p>
           </>
         ) : (
-          (phase === 'dessin' || phase === 'vote') && moi !== null && !garde && <Addition key={`${vue.manche}-${moi}`} vue={vue} />
+          <p className="petit">Tu entres dans le jeu à la prochaine question.</p>
         )}
+      </Formulaire>
+    );
+  } else if (vue.commune !== null && !(phase === 'depouillement' && vue.options.commune === 'apres')) {
+    centre = (
+      <Formulaire className="commune" entete={<span>La question de la table</span>}>
+        <Question texte={vue.commune} />
+      </Formulaire>
+    );
+  } else if (phase === 'chance' && moi !== null && vue.attendus[0] === moi) {
+    centre = <Tentative key={moi} surDire={(texte) => jouer({ t: 'deviner', texte })} surRenoncer={() => jouer({ t: 'renoncer' })} bloque={bloque} />;
+  } else centre = <Verso aveugle={vue.options.commune === 'apres'} />;
+
+  return (
+    <div className="table" ref={page} data-phase={phase} data-forme={forme} data-remplit={remplit || undefined} data-garde={garde || undefined} data-gens={dossiers.length > 8 ? 'beaucoup' : dossiers.length > 6 ? 'moyen' : 'peu'}>
+      <Decor />
+      <div className="sousmain">
+        <header className="barre">
+          <button type="button" className="rond" onClick={props.surMenu} aria-label="Menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+          </button>
+          <div className="consigne" role="status" aria-live="polite">
+            <h1>
+              {dit.signe !== undefined && (
+                <span className="pastille" style={{ background: signe(dit.signe).couleur }}>
+                  <Signe s={dit.signe} />
+                </span>
+              )}
+              {typo(dit.titre)}
+            </h1>
+            {dit.detail && <p>{typo(dit.detail)}</p>}
+          </div>
+          <div className="barre-fin">
+            {fin !== null && <Afficheur fin={fin} />}
+            {forme === 'table' && <BoutonSon />}
+          </div>
+        </header>
+        {props.bandeau}
+        <div className="centre">{centre}</div>
       </div>
+
+      <Dossiers dossiers={dossiers} autour={forme === 'table'} surChoix={peutVoter ? tamponner : undefined} choisis={choisis} bloque={bloque} />
 
       <div className="mains">
         {typeof props.erreur === 'string' ? (
@@ -311,79 +341,93 @@ export function Table(props: TableProps) {
           props.erreur
         )}
         {garde && (
-          <Bouton s={attendu === null ? 0 : signeDe(partage ? moi! : attendu)} onClick={prendre} touche="Entrée">
-            {phase === 'dessin' ? 'Je prends le crayon' : `C’est moi, ${nommer(moi!)}`}
+          <Bouton onClick={prendre} touche="Entrée">
+            {typo(`C’est moi, ${nom(moi!)}`)}
           </Bouton>
         )}
-        {phase === 'distribution' && !garde && moi !== null && !dejaLu && (
-          <Bouton s={signeDe(moi)} disabled={!lu || bloque} onClick={lire} touche="Entrée">
-            {suiteLecture(vue, partage)}
+        {remplit && (
+          <Bouton onClick={deposer} disabled={!remplie(valeur) || bloque} touche="Entrée" onPointerDown={(e) => e.preventDefault()}>
+            Déposer ma réponse
           </Bouton>
         )}
-        {phase === 'dessin' && !garde && (
-          <Etui vue={vue} vif={vif} leve={leve} aMoi={aMoi} signe={signeDe(vue.aQui ?? 0)} poser={poser} refaire={refaire} bloque={bloque} clavier={clavier} />
+        {phase === 'reponse' && deposee && !remplit && (
+          <>
+            {relire}
+            <Bouton genre="etiquette" disabled={bloque} onClick={() => {
+                setBrouillon({ de: cleReponse, v: vue.moi!.reponse ?? null });
+                setCorrige(cleReponse);
+              }}>
+              Corriger ma réponse
+            </Bouton>
+          </>
+        )}
+        {phase === 'lecture' && (
+          <>
+            {hote ? (
+              <Bouton disabled={bloque} onClick={discute ? versVote : () => jouer({ t: 'montrer' })} touche="Entrée">
+                {discute ? 'Passer au vote' : 'Montrer la question'}
+              </Bouton>
+            ) : (
+              <p className="attente-hote">{typo(discute ? `${props.nomHote ?? '…'} ouvre le vote.` : `${props.nomHote ?? '…'} montre la question.`)}</p>
+            )}
+            {relit && relire}
+          </>
         )}
         {peutVoter && (
-          <Bouton s={signeDe(moi)} disabled={choix.length !== aDesigner || bloque} onClick={voter} touche="Entrée">
-            {aDesigner > 1 ? `Valider mes ${aDesigner} salières` : 'Valider mon vote'}
+          <Bouton disabled={!votePret || bloque} onClick={voter} touche="Entrée">
+            {libre && choisis.length === 0 && vue.options.zero ? 'Personne : tout est en règle' : choisis.length > 1 ? `Valider mes ${choisis.length} tampons` : 'Valider mon tampon'}
           </Bouton>
         )}
         {phase === 'depouillement' && (
-          <Bouton s={0} onClick={continuer} touche="Entrée" className={scene.fini ? '' : 'attente'} disabled={!scene.fini}>
-            Continuer
+          <Bouton onClick={continuer} touche="Entrée" disabled={!scene.fini} className={scene.fini ? '' : 'attente'}>
+            {scrutin!.suite === 'bilan' ? 'Comparer les formulaires' : 'Continuer'}
           </Bouton>
         )}
-        {phase === 'bilan' && (
-          <>
-            {props.hote ? (
-              <Bouton s={0} onClick={props.surSuite} touche="Entrée" disabled={bloque}>
-                {vue.derniere ? 'Voir l’addition' : 'Manche suivante'}
+        {phase === 'bilan' &&
+          (hote ? (
+            <Bouton onClick={props.surSuite} touche="Entrée" disabled={bloque || !revele} className={revele ? '' : 'attente'}>
+              {vue.derniere ? 'Voir le classement' : 'Question suivante'}
+            </Bouton>
+          ) : (
+            <p className="attente-hote">{typo(`On attend ${props.nomHote ?? '…'} pour la suite.`)}</p>
+          ))}
+        {revele && hote && (rates.length > 0 || vue.options.manches === 0) && (
+          <div className="petits">
+            {rates.length > 0 && (
+              <Bouton genre="etiquette" onClick={() => setRecompte(true)}>
+                Revoir ce qu’il a deviné
               </Bouton>
-            ) : (
-              <p className="attente-hote">{typo(`On attend ${props.nomHote ?? '…'} pour la suite.`)}</p>
             )}
-            <div className="petits">
-              {forme === 'table' && souvenirs}
-              {props.hote && rates.length === 1 && (
-                <Bouton genre="papier" onClick={() => jouer({ t: 'accorder', joueur: rates[0]!.joueur })}>
-                  {typo(`Compter « ${rates[0]!.texte} » juste`)}
-                </Bouton>
-              )}
-              {props.hote && rates.length > 1 && (
-                <Bouton genre="papier" onClick={() => setRecompte(true)}>
-                  Compter un mot juste
-                </Bouton>
-              )}
-              {props.hote && vue.options.manches === 0 && (
-                <Bouton genre="papier" onClick={props.surFinir}>
-                  Finir la partie
-                </Bouton>
-              )}
-            </div>
-            {note && (
-              <p className="aide" role="status">
-                {typo(note)}
-              </p>
+            {vue.options.manches === 0 && (
+              <Bouton genre="etiquette" onClick={props.surFinir}>
+                Finir la partie
+              </Bouton>
             )}
-          </>
+          </div>
         )}
         {props.surPasser && (
-          <Bouton genre="papier" onClick={props.surPasser}>
-            {typo(`Ne plus attendre ${nomsDe(vue, vue.attendus)}`)}
+          <Bouton genre="etiquette" onClick={props.surPasser}>
+            {typo(vue.attendus.length > 2 ? 'Ne plus attendre' : `Ne plus attendre ${nomsDe(vue, vue.attendus)}`)}
           </Bouton>
         )}
       </div>
       {recompte && rates.length > 0 && (
-        <Feuillet titre="Quel mot compter juste ?" surFermer={() => setRecompte(false)}>
-          <p>{typo(`Le mot était « ${vue.bilan?.mot ?? ''} ».`)}</p>
+        <Feuillet titre="Est-ce que ça compte ?" surFermer={() => setRecompte(false)}>
+          <p>{typo(`La question de la table était « ${vue.commune ?? ''} ».`)}</p>
           <div className="recompte">
             {rates.map((c) => (
-              <Bouton key={c.joueur} genre="papier" onClick={() => {
-                  jouer({ t: 'accorder', joueur: c.joueur });
-                  setRecompte(false);
-                }}>
-                {typo(`${nommer(c.joueur)} : « ${c.texte} »`)}
-              </Bouton>
+              <div key={c.joueur}>
+                <p>{typo(`${nom(c.joueur)} a proposé « ${c.texte} ».`)}</p>
+                <Bouton
+                  genre="etiquette"
+                  onClick={() => {
+                    jouer({ t: 'accorder', joueur: c.joueur });
+                    setRecompte(false);
+                  }}
+                >
+                  Oui, ça compte
+                </Bouton>
+              </div>
             ))}
           </div>
         </Feuillet>
@@ -392,142 +436,109 @@ export function Table(props: TableProps) {
   );
 }
 
-/** Ce que les traîtres ont proposé, une phrase par mot. Le mot trouvé est déjà dans la barre. */
-function essais(vue: VuePartie): string[] {
-  const parMot = new Map<string, number[]>();
-  const trouve = vue.chances.find((c) => c.juste);
-  for (const c of vue.chances) {
-    if (c.texte === null || c === trouve) continue;
-    parMot.set(c.texte, [...(parMot.get(c.texte) ?? []), c.joueur]);
-  }
-  return [...parMot].map(([texte, qui]) => (texte ? `${nomsDe(vue, qui)} ${qui.length > 1 ? 'ont' : 'a'} dit « ${texte} ».` : `${nomsDe(vue, qui)} ${qui.length > 1 ? 'n’ont' : 'n’a'} rien proposé.`));
-}
-
-function suiteLecture(vue: VuePartie, partage: boolean): string {
-  if (!partage) return 'J’ai lu mon addition';
-  const reste = vue.attendus.filter((id) => id !== vue.moi?.id);
-  return reste.length ? `J’ai lu, à ${nomDe(vue, reste[0]!)}` : 'J’ai lu, on dessine';
+/** Le tampon qui tombe sur le formulaire rose. */
+function verdictDe(vue: VuePartie): string | null {
+  const b = vue.bilan!;
+  if (b.gagnant === 'personne' || b.imposteurs.length === 0) return null;
+  const pris = vue.scrutins.at(-1)?.coupables.length ?? 0;
+  if (vue.chances.some((c) => c.juste)) return 'Bien deviné';
+  return pris === b.imposteurs.length ? 'Démasqué' : pris > 0 ? `${pris} sur ${b.imposteurs.length}` : 'Inaperçu';
 }
 
 interface Contexte {
   garde: boolean;
-  leve: boolean;
+  remplit: boolean;
+  deposee: boolean;
   peutVoter: boolean;
   aDesigner: number;
+  libre: boolean;
   scrutin: Scrutin | null;
-  scene: { voix: number; accuse: boolean; fini: boolean };
-  dejaLu: boolean;
-  lu: boolean;
+  scene: { accuse: boolean };
+  temps: number;
+  discute: boolean;
 }
 
-/** Qui fait quoi maintenant : la phrase en haut de l'écran. Trois lignes au plus à 320 de large, sinon la barre pousse le dessin. */
+/** Qui fait quoi maintenant : la phrase en haut de l'écran. La même pour tous, imposteur compris. */
 function consigne({ vue, partage }: TableProps, phase: string, c: Contexte): { titre: string; detail: string; signe?: number } {
   const moi = vue.moi?.id ?? null;
   const nom = (id: number | null) => (id === null ? '…' : nomDe(vue, id));
-  const signe = (id: number | null) => (id === null ? {} : { signe: vue.joueurs.find((j) => j.id === id)?.signe ?? 0 });
+  const s = (id: number | null) => (id === null ? {} : { signe: vue.joueurs.find((j) => j.id === id)?.signe ?? 0 });
   const nb = vue.nbImposteurs;
   const attente = vue.attendus.length > 3 ? `On attend encore ${vue.attendus.length} personnes.` : `On attend ${nomsDe(vue, vue.attendus)}.`;
-  const ligne = vue.tour > vue.options.lignes ? 'Une ligne de plus.' : `Ligne ${vue.tour} sur ${vue.options.lignes}.`;
+  const doute = nb === null ? 'Tout le monde n’a peut-être pas la même question.' : nb > 1 ? `${nb} personnes ont une autre question. Toi, peut-être.` : 'Une personne a une autre question. Toi, peut-être.';
   switch (phase) {
-    case 'distribution': {
-      if (moi === null) return { titre: 'La manche a commencé', detail: 'Tu joues à la prochaine.' };
-      if (c.dejaLu) return { titre: 'Garde ton mot pour toi', detail: attente };
-      if (partage) return { titre: `À ${nom(moi)} de lire`, detail: c.lu ? 'Puis passe l’appareil.' : 'Sans montrer aux autres.', ...signe(moi) };
-      return { titre: `${nom(moi)}, lis ton addition`, detail: c.lu ? 'À relire quand tu veux.' : 'Cache bien ton écran.', ...signe(moi) };
-    }
-    case 'dessin': {
-      const q = vue.aQui;
-      if (c.garde) return { titre: `Passe l’appareil à ${nom(q)}`, detail: `${vue.options.temps} secondes par ligne.`, ...signe(q) };
-      if (q === moi) {
-        if (c.leve) return { titre: 'On la garde ?', detail: 'Pose-la, ou refais-la.', ...signe(q) };
-        return { titre: partage ? `À ${nom(q)} de tracer` : `À toi, ${nom(q)}`, detail: ligne, ...signe(q) };
-      }
-      return { titre: `${nom(q)} trace sa ligne`, detail: ligne, ...signe(q) };
-    }
+    case 'reponse':
+      if (moi === null) return { titre: 'Chacun remplit son formulaire', detail: attente };
+      if (c.garde) return { titre: `Passe l’appareil à ${nom(moi)}`, detail: 'Les autres regardent ailleurs.', ...s(moi) };
+      if (c.remplit) return { titre: partage ? `${nom(moi)}, réponds` : 'Réponds à ta question', detail: doute, ...s(moi) };
+      return { titre: 'C’est déposé', detail: attente };
+    case 'lecture':
+      if (!c.discute) return { titre: 'Toutes les réponses sont là', detail: 'Lisez-les à voix haute, puis montrez la question.' };
+      return {
+        titre: nb === null ? 'Qui avait une autre question ?' : nb > 1 ? 'Quelles réponses clochent ?' : 'Quelle réponse cloche ?',
+        detail: vue.commune === null ? 'La question reste cachée jusqu’après le vote.' : 'Chacun s’explique. L’imposteur vient de comprendre.',
+      };
     case 'vote': {
-      if (c.garde) return { titre: `Passe l’appareil à ${nom(moi)}`, detail: 'Son vote est secret.', ...signe(moi) };
+      if (c.garde) return { titre: `Passe l’appareil à ${nom(moi)}`, detail: 'Son vote est secret.', ...s(moi) };
       if (c.peutVoter) {
-        const pose = c.aDesigner > 1 ? `Pose tes ${c.aDesigner} salières.` : 'Pose ta salière.';
-        if (vue.revote) return { titre: partage ? `Égalité ! ${nom(moi)}, revote` : 'Égalité ! On revote', detail: vue.candidats.length > 2 ? pose : `${liste(vue.candidats.map(nom), 'ou')} ?`, ...signe(moi) };
-        const qui = nb !== null && nb > 1 ? `qui sont les ${nb} traîtres ?` : 'qui est le traître ?';
-        return { titre: partage ? `${nom(moi)}, ${qui}` : `Q${qui.slice(1)}`, detail: pose, ...signe(moi) };
+        const quoi = c.libre ? (vue.options.zero ? 'Autant de tampons que tu veux, ou aucun.' : 'Autant de tampons que tu veux.') : c.aDesigner > 1 ? `Pose ${c.aDesigner} tampons.` : 'Pose ton tampon sur un dossier.';
+        if (vue.revote) return { titre: partage ? `Égalité : ${nom(moi)} revote` : 'Égalité, on revote', detail: vue.candidats.length > 3 ? quoi : `${liste(vue.candidats.map(nom), 'ou')} ?`, ...s(moi) };
+        return { titre: partage ? `${nom(moi)}, qui est l’imposteur ?` : 'Qui est l’imposteur ?', detail: quoi, ...s(moi) };
       }
-      return { titre: moi === null || !vue.participants.includes(moi) ? 'Ils votent' : 'C’est noté', detail: attente };
+      return { titre: moi === null ? 'Ils votent' : 'C’est tamponné', detail: attente };
     }
     case 'depouillement': {
-      const s = c.scrutin!;
-      if (!c.scene.accuse) return { titre: 'On compte les salières', detail: '' };
-      if (s.suite === 'revote') return { titre: s.egalite.length > 2 ? 'Égalité !' : `Égalité : ${nomsDe(vue, s.egalite)}`, detail: 'On revote entre eux.' };
-      if (s.accuses.length === 0) return { titre: 'Personne n’est accusé', detail: s.egalite.length ? (s.egalite.length > 2 ? `Égalité à ${s.egalite.length}.` : `Égalité entre ${nomsDe(vue, s.egalite)}.`) : 'Aucune salière sur la table.' };
-      if (!c.scene.fini) return { titre: `La table accuse ${nomsDe(vue, s.accuses)}`, detail: 'Et…' };
-      const innocents = s.accuses.filter((id) => !s.coupables.includes(id));
-      const k = s.coupables.length;
-      const titre = k > 1 ? `${k} traîtres démasqués !` : k > 0 ? `${nomsDe(vue, s.coupables)} n’avait pas le mot !` : innocents.length > 1 ? 'Raté : ils avaient le mot' : `Raté : ${nomsDe(vue, innocents)} avait le mot`;
-      const suite = s.suite === 'tour' ? 'Encore une ligne chacun.' : s.suite === 'chance' ? 'Reste à deviner le mot.' : '';
-      return { titre, detail: `${k && innocents.length ? (innocents.length > 1 ? 'Pas les autres. ' : `${nom(innocents[0]!)}, si. `) : ''}${suite}` };
+      const v = c.scrutin!;
+      if (!c.scene.accuse) return { titre: 'On compte les tampons', detail: '' };
+      if (v.suite === 'revote') return { titre: 'Égalité !', detail: `On revote entre ${nomsDe(vue, v.egalite)}.` };
+      if (v.accuses.length === 0) return { titre: 'Personne n’est accusé', detail: v.egalite.length ? `Égalité entre ${nomsDe(vue, v.egalite)}.` : 'Pas assez de tampons sur un même dossier.' };
+      if (v.suite === 'chance') return { titre: `${nomsDe(vue, v.coupables)} avai${v.coupables.length > 1 ? 'en' : ''}t une autre question !`, detail: v.accuses.length > v.coupables.length ? `Pas ${nomsDe(vue, v.accuses.filter((x) => !v.coupables.includes(x)))}.` : 'Reste à deviner celle de la table.' };
+      return { titre: `La table accuse ${nomsDe(vue, v.accuses)}`, detail: 'Les formulaires vont le dire.' };
     }
-    case 'chance':
-      return vue.aQui === moi
-        ? { titre: partage ? `À ${nom(moi)} de deviner` : `${nom(moi)}, devine le mot`, detail: 'Un seul essai.', ...signe(moi) }
-        : { titre: `${nom(vue.aQui)} cherche le mot`, detail: 'Ne soufflez rien.', ...signe(vue.aQui) };
+    case 'chance': {
+      const q = vue.attendus[0] ?? null;
+      return q === moi ? { titre: `${nom(q)}, dernière chance`, detail: 'Quelle était la question de la table ?', ...s(q) } : { titre: `${nom(q)} cherche votre question`, detail: 'Ne soufflez rien.', ...s(q) };
+    }
     default: {
       const b = vue.bilan!;
-      const traitres = nomsDe(vue, b.imposteurs);
-      const plusieurs = b.imposteurs.length > 1;
-      if (b.gagnant === 'personne') return { titre: 'Manche arrêtée', detail: `Quelqu’un a quitté la table. ${plusieurs ? 'Les traîtres étaient' : 'Le traître était'} ${traitres}.` };
+      if (c.temps < 2 && b.imposteurs.length > 0) return { titre: 'On compare les formulaires', detail: '' };
+      const eux = nomsDe(vue, b.imposteurs);
+      const pl = b.imposteurs.length > 1;
+      if (b.gagnant === 'personne') return { titre: 'Question abandonnée', detail: 'Quelqu’un a quitté la table.' };
+      if (b.imposteurs.length === 0) {
+        const n = vue.scrutins.at(-1)?.accuses ?? [];
+        return { titre: 'Personne n’était l’imposteur !', detail: n.length ? `${nomsDe(vue, n)} ${n.length > 1 ? 'avaient' : 'avait'} la même question que tout le monde.` : 'Et la table ne s’est pas laissé avoir.' };
+      }
       const trouve = vue.chances.find((x) => x.juste);
-      if (trouve) return { titre: `${nom(trouve.joueur)} a trouvé le mot !`, detail: 'Démasqué, mais pas battu.', ...signe(trouve.joueur) };
-      if (b.gagnant === 'table') return { titre: 'La table gagne !', detail: b.imposteurs.length > 2 ? `${b.imposteurs.length} traîtres démasqués.` : `${traitres} ${plusieurs ? 'n’avaient' : 'n’avait'} pas le mot.` };
-      const libres = b.imposteurs.filter((id) => !vue.demasques.includes(id));
-      return { titre: libres.length > 1 ? `${libres.length} traîtres s’en sortent !` : `${nomsDe(vue, libres)} s’en sort !`, detail: libres.length > 1 ? 'Ils n’avaient pas le mot.' : 'Sans avoir le mot.' };
+      if (trouve) return { titre: `${nom(trouve.joueur)} a retrouvé la question !`, detail: 'Démasqué, mais pas battu.' };
+      if (b.gagnant === 'table') return { titre: `C’était bien ${eux} !`, detail: vue.chances.some((x) => x.texte) ? `${liste(vue.chances.filter((x) => x.texte).map((x) => `« ${x.texte} »`))} : raté.` : 'La table a vu juste.' };
+      const coupables = vue.scrutins.at(-1)?.coupables ?? [];
+      const libres = b.imposteurs.filter((id) => !coupables.includes(id));
+      return { titre: `C’était ${eux} !`, detail: libres.length < b.imposteurs.length ? `${nomsDe(vue, libres)} ${libres.length > 1 ? 'passent inaperçus' : 'passe inaperçu'}.` : pl ? 'Personne ne les a vus.' : 'Et la table est passée à côté.' };
     }
   }
 }
 
-/** Le crayon de celui qui trace. Il s'use quand l'encre est comptée. */
-function Etui({ vue, vif, leve, aMoi, signe: s, poser, refaire, bloque, clavier }: { vue: VuePartie; vif: TraitVif; leve: boolean; aMoi: boolean; signe: number; poser: () => void; refaire: () => void; bloque: boolean; clavier: boolean }) {
-  const compte = vue.options.encre !== 'libre';
-  const boite = useRef<HTMLDivElement>(null);
-  const [reste, setReste] = useState(1);
-  useEffect(() => {
-    if (!aMoi || !compte) {
-      setReste(1);
-      return;
-    }
-    let image = 0;
-    const pas = () => {
-      image = requestAnimationFrame(pas);
-      setReste(vif.points.length ? Math.round(vif.reste * 60) / 60 : 1);
-    };
-    pas();
-    return () => cancelAnimationFrame(image);
-  }, [aMoi, compte, vif]);
-  if (aMoi && leve)
-    return (
-      <div className="deux">
-        <Bouton genre="papier" onClick={refaire} touche="Z">
-          Refaire
-        </Bouton>
-        <Bouton s={s} onClick={poser} disabled={bloque} touche="Entrée">
-          Poser
-        </Bouton>
-      </div>
-    );
-  return (
-    <div className="etui" ref={boite}>
-      <Crayon s={s} reste={reste} />
-      <p>
-        {aMoi
-          ? compte
-            ? 'Il s’use en traçant.'
-            : clavier
-              ? 'Clique et garde appuyé.'
-              : 'Trace d’un seul geste.'
-          : typo('Regarde bien.')}
-      </p>
-    </div>
-  );
-}
+/** Le dossier fermé de la personne à qui l'on passe l'appareil. */
+const Chemise = ({ joueur, mot }: { joueur: Joueur; mot: string }) => (
+  <div className="chemise" style={{ '--teinte': signe(joueur.signe).couleur } as CSSProperties}>
+    <span className="chemise-onglet">
+      <Signe s={joueur.signe} />
+    </span>
+    <p>{joueur.nom}</p>
+    <small>{mot}</small>
+  </div>
+);
+
+/** La question, face contre table : le même dos pour tout le monde. */
+const Verso = ({ aveugle }: { aveugle: boolean }) => (
+  <Formulaire className="verso">
+    <span className="verso-tampon" aria-hidden="true">
+      Confidentiel
+    </span>
+    <p>{aveugle ? 'Personne ne voit la question avant la fin du vote.' : 'La question est de l’autre côté.'}</p>
+  </Formulaire>
+);
 
 function Tentative({ surDire, surRenoncer, bloque }: { surDire: (t: string) => void; surRenoncer: () => void; bloque: boolean }) {
   const [texte, setTexte] = useState('');
@@ -536,33 +547,40 @@ function Tentative({ surDire, surRenoncer, bloque }: { surDire: (t: string) => v
     if (texte.trim()) surDire(texte);
   };
   return (
-    <form className="tentative" onSubmit={dire}>
-      <label htmlFor="tentative">Le mot était</label>
-      <input id="tentative" value={texte} maxLength={TENTATIVE_MAX} onChange={(e) => setTexte(e.target.value)} autoComplete="off" autoCapitalize="sentences" spellCheck={false} enterKeyHint="send" autoFocus />
-      <div className="deux">
-        <Bouton genre="papier" onClick={surRenoncer} disabled={bloque}>
-          Je passe
-        </Bouton>
-        <Bouton type="submit" s={0} disabled={bloque || texte.trim() === ''}>
-          C’est ça
-        </Bouton>
-      </div>
-    </form>
+    <Formulaire className="tentative" entete={<span>La question de la table était</span>}>
+      <form onSubmit={dire}>
+        <div className="ligne-reponse">
+          <input value={texte} maxLength={TENTATIVE_MAX} onChange={(e) => setTexte(e.target.value)} aria-label="La question de la table" placeholder="Ce que tu devines" autoComplete="off" autoCapitalize="sentences" enterKeyHint="send" autoFocus />
+        </div>
+        <div className="deux">
+          <Bouton genre="etiquette" onClick={surRenoncer} disabled={bloque}>
+            Je ne sais pas
+          </Bouton>
+          <Bouton type="submit" disabled={bloque || texte.trim() === ''}>
+            C’est ça
+          </Bouton>
+        </div>
+      </form>
+    </Formulaire>
   );
 }
 
-function Chrono({ fin }: { fin: number }) {
-  const [reste, setReste] = useState(() => Math.max(0, Math.ceil((fin - Date.now()) / 1000)));
+/** L'afficheur du guichet : les secondes qui restent. */
+function Afficheur({ fin }: { fin: number }) {
+  const lire = () => Math.max(0, Math.ceil((fin - Date.now()) / 1000));
+  const [reste, setReste] = useState(lire);
   useEffect(() => {
-    const t = window.setInterval(() => setReste(Math.max(0, Math.ceil((fin - Date.now()) / 1000))), 200);
+    const t = window.setInterval(() => setReste(lire()), 200);
     return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fin]);
   useEffect(() => {
     if (reste <= 5 && reste > 0) sons.tic();
   }, [reste]);
+  const texte = reste >= 100 ? `${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, '0')}` : String(reste);
   return (
-    <span className="chrono" data-presse={reste <= 5 || undefined} role="timer" aria-label={`${reste} secondes`}>
-      {reste}
+    <span className="afficheur" data-presse={reste <= 5 || undefined} role="timer" aria-label={`${reste} secondes`}>
+      {texte}
     </span>
   );
 }

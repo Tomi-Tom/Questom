@@ -533,6 +533,8 @@ export interface VuePartie {
   joueurs: Joueur[];
   options: Options;
   manche: number;
+  /** Change à chaque question distribuée. */
+  tirage: number;
   derniere: boolean;
   participants: number[];
   forme: Forme;
@@ -566,6 +568,7 @@ export function vuePour(p: Partie, id: number | null): VuePartie {
     joueurs: p.joueurs,
     options: p.options,
     manche: m.numero,
+    tirage: p.sortis.length,
     derniere: derniere(p),
     participants: m.participants,
     forme: m.question.forme,

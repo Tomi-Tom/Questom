@@ -2,8 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import '@tombp/arcade/arcade.css';
-import '@fontsource-variable/bricolage-grotesque/wght.css';
-import '@fontsource-variable/shantell-sans/wght.css';
+import '@fontsource-variable/archivo/standard.css';
+import '@fontsource/patrick-hand/latin-400.css';
 
 import { App } from './App.js';
 import './styles.css';

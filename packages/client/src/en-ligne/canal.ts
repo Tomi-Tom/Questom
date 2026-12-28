@@ -7,10 +7,8 @@
  * demandes en attente : l'écran grise ses boutons jusqu'au retour.
  */
 
-import type { Trait } from '@questom/engine';
 import { VERSION_PROTOCOLE, type CodeErreurSalon, type MessageClient, type MessageServeur, type VueSalon } from '@questom/server/protocole';
 
-import type { TraitVif } from '../lib/vif.js';
 import { ecrirePlace } from './memoire.js';
 
 export type Demande = { creer: true; nom: string } | { creer: false; code: string; nom?: string; jeton?: string };
@@ -20,9 +18,7 @@ export type Liaison = 'connexion' | 'ouverte' | 'coupee' | 'fermee';
 export interface EtatCanal {
   liaison: Liaison;
   vue: VueSalon | null;
-  /** Le dessin posé : il arrive à part, trait par trait. */
-  traits: Trait[];
-  /** L'instant, à l'horloge d'ici, où le temps de tracer s'arrête. */
+  /** L'instant, à l'horloge d'ici, où le temps s'arrête. */
   echeance: number | null;
   /** La dernière erreur, numérotée pour qu'un même message puisse revenir. */
   erreur: { message: string; code: CodeErreurSalon | null; n: number } | null;
@@ -50,14 +46,12 @@ export class CanalSalon {
   private nErreur = 0;
   /** Assis au moins une fois : une erreur « nom » ne peut plus arriver. */
   private assis = false;
-  etat: EtatCanal = { liaison: 'connexion', vue: null, traits: [], echeance: null, erreur: null, fin: null };
+  etat: EtatCanal = { liaison: 'connexion', vue: null, echeance: null, erreur: null, fin: null };
 
   constructor(
     private readonly adresse: string,
     demande: Demande,
     private readonly surEtat: (e: EtatCanal) => void,
-    /** Le trait en cours, écrit directement : il va trop vite pour passer par l'état. */
-    private readonly vif: TraitVif,
     private readonly fabrique: (url: string) => WebSocket = (url) => new WebSocket(url),
   ) {
     this.demande = demande;
@@ -180,23 +174,6 @@ export class CanalSalon {
           this.maj({ liaison: 'ouverte', vue: m.vue, echeance });
         }
         return;
-      case 'dessin':
-        // Ma propre ligne, commencée avant une coupure, reste à l'écran : on va la renvoyer.
-        if (this.vif.de !== this.etat.vue?.moi) this.vif.effacer();
-        this.maj({ traits: m.traits });
-        return;
-      case 'pose':
-        // Une ligne plus courte que ce que je voyais (temps écoulé) remplace la mienne.
-        if (this.vif.de === m.trait.joueur) this.vif.lever();
-        this.maj({ traits: [...this.etat.traits, m.trait] });
-        this.vif.effacer();
-        return;
-      case 'vif':
-        this.vif.recevoir(m.de, m.p, m.debut === true);
-        return;
-      case 'vif-efface':
-        this.vif.effacer();
-        return;
       case 'erreur': {
         this.nErreur += 1;
         const erreur = { message: m.message, code: m.code ?? null, n: this.nErreur };
@@ -215,7 +192,7 @@ export class CanalSalon {
           expulse: 'On t’a retiré de la table.',
           parti: 'Tu as quitté la table.',
           remplace: 'Ta partie est ouverte sur un autre onglet ou un autre téléphone.',
-          ferme: 'Cette table est débarrassée.',
+          ferme: 'Ce guichet est fermé.',
         } as const;
         this.arreter();
         this.maj({ fin: { raison: m.raison, message: messages[m.raison] }, liaison: 'fermee' });

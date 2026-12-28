@@ -1,4 +1,4 @@
-/** Les bruits de la table, fabriqués sur place : aucun fichier à charger. */
+/** Les bruits du guichet, fabriqués sur place : aucun fichier à charger. */
 import { bus, contexte, lireVolume } from '@tombp/arcade';
 
 let bruitBlanc: AudioBuffer | null = null;
@@ -58,87 +58,52 @@ function jouer(son: (ctx: AudioContext, sortie: AudioNode) => void): void {
   }
 }
 
-/**
- * Le frottement du crayon : un souffle qui dure tant que la mine avance, plus fort et plus
- * clair quand la main va vite.
- */
-let frottement: { gain: GainNode; filtre: BiquadFilterNode; src: AudioBufferSourceNode } | null = null;
-
 export const sons = {
-  /** La mine avance : `vitesse` de 0 à 1. */
-  frotter: (vitesse: number) =>
-    jouer((ctx, sortie) => {
-      if (!frottement) {
-        souffle(ctx, sortie, { f: 1200, q: 1, duree: 0.02, gain: 0.0002 });
-        const src = ctx.createBufferSource();
-        src.buffer = bruitBlanc;
-        src.loop = true;
-        const filtre = ctx.createBiquadFilter();
-        filtre.type = 'bandpass';
-        filtre.Q.value = 0.8;
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        src.connect(filtre).connect(gain).connect(sortie);
-        src.start();
-        frottement = { gain, filtre, src };
-      }
-      const t = ctx.currentTime;
-      frottement.gain.gain.cancelScheduledValues(t);
-      frottement.gain.gain.setTargetAtTime(0.03 + vitesse * 0.13, t, 0.02);
-      frottement.gain.gain.setTargetAtTime(0, t + 0.07, 0.05);
-      frottement.filtre.frequency.setTargetAtTime(1300 + vitesse * 1900, t, 0.03);
-    }),
-  lever: () => {
-    const f = frottement;
-    frottement = null;
-    if (!f) return;
-    try {
-      f.gain.gain.cancelScheduledValues(0);
-      f.gain.gain.setTargetAtTime(0, f.gain.context.currentTime, 0.03);
-      f.src.stop(f.gain.context.currentTime + 0.25);
-    } catch {
-      // Déjà arrêté.
-    }
-  },
-  /** L'addition qu'on déplie. */
+  /** Une feuille qu'on pose ou qu'on retourne. */
   papier: () =>
     jouer((c, s) => {
-      souffle(c, s, { f: 3600, q: 0.7, duree: 0.09, gain: 0.32 });
-      souffle(c, s, { f: 2300, q: 0.9, duree: 0.13, gain: 0.26, retard: 0.06 });
+      souffle(c, s, { f: 3600, q: 0.7, duree: 0.09, gain: 0.3 });
+      souffle(c, s, { f: 2300, q: 0.9, duree: 0.13, gain: 0.24, retard: 0.06 });
     }),
-  /** Le crayon qu'on repose. */
-  poser: () =>
+  /** Le formulaire glisse dans le dossier. */
+  deposer: () =>
     jouer((c, s) => {
-      note(c, s, 420, 250, 0.05, 0.26, 0, 'sine');
-      souffle(c, s, { f: 1900, q: 2, duree: 0.03, gain: 0.3 });
-      note(c, s, 370, 230, 0.05, 0.14, 0.08, 'sine');
+      souffle(c, s, { f: 2600, q: 0.8, duree: 0.12, gain: 0.26 });
+      note(c, s, 210, 130, 0.07, 0.24, 0.1, 'sine');
     }),
-  /** Le fond de la salière sur la table. */
-  saliere: () =>
+  /** Le tampon : le bois, puis l'encre qui colle. */
+  tampon: () =>
     jouer((c, s) => {
-      note(c, s, 260, 150, 0.07, 0.36, 0, 'sine');
-      note(c, s, 2350, 2300, 0.16, 0.07, 0.004, 'sine');
-      souffle(c, s, { f: 5200, q: 2, duree: 0.05, gain: 0.12, retard: 0.02 });
+      note(c, s, 150, 62, 0.11, 0.55, 0, 'sine');
+      souffle(c, s, { f: 900, q: 0.9, duree: 0.05, gain: 0.4 });
+      souffle(c, s, { f: 2600, q: 1.6, duree: 0.05, gain: 0.08, retard: 0.09 });
     }),
-  /** Le verre se renverse. */
-  verre: () =>
+  /** Les deux feuilles se décollent. */
+  decoller: () =>
     jouer((c, s) => {
-      note(c, s, 1870, 1840, 0.5, 0.16, 0, 'sine');
-      note(c, s, 2790, 2760, 0.36, 0.09, 0.01, 'sine');
-      souffle(c, s, { f: 700, q: 0.8, duree: 0.5, gain: 0.5, retard: 0.13 });
-      souffle(c, s, { f: 420, q: 1.2, duree: 0.7, gain: 0.4, retard: 0.24 });
+      souffle(c, s, { f: 1700, q: 0.7, duree: 0.2, gain: 0.2 });
+      souffle(c, s, { f: 3400, q: 0.8, duree: 0.24, gain: 0.22, retard: 0.12 });
+      note(c, s, 587, 585, 0.3, 0.13, 0.22);
+      note(c, s, 740, 738, 0.45, 0.13, 0.34);
     }),
-  /** Fausse piste. */
+  /** La sonnette du comptoir. */
+  accuse: () =>
+    jouer((c, s) => {
+      note(c, s, 2093, 2088, 0.9, 0.13, 0, 'sine');
+      note(c, s, 3136, 3130, 0.5, 0.05, 0.004, 'sine');
+      note(c, s, 5274, 5260, 0.22, 0.03, 0, 'sine');
+    }),
+  /** Personne. */
   innocent: () =>
     jouer((c, s) => {
-      note(c, s, 392, 390, 0.16, 0.24, 0, 'triangle');
-      note(c, s, 311, 309, 0.28, 0.24, 0.15, 'triangle');
+      note(c, s, 392, 390, 0.16, 0.22, 0, 'triangle');
+      note(c, s, 311, 309, 0.28, 0.22, 0.15, 'triangle');
     }),
-  /** C'est à toi. */
+  /** C'est à toi : on appelle ton numéro. */
   toi: () =>
     jouer((c, s) => {
-      note(c, s, 659, 657, 0.13, 0.17, 0, 'triangle');
-      note(c, s, 880, 878, 0.22, 0.17, 0.1, 'triangle');
+      note(c, s, 659, 657, 0.16, 0.16, 0, 'triangle');
+      note(c, s, 523, 521, 0.3, 0.16, 0.14, 'triangle');
     }),
-  tic: () => jouer((c, s) => note(c, s, 1100, 900, 0.03, 0.13, 0, 'square')),
+  tic: () => jouer((c, s) => note(c, s, 1100, 900, 0.03, 0.12, 0, 'square')),
 };

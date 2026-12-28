@@ -39,7 +39,7 @@ export function Porte({ invite = null, occupe = false, message = null, surEntrer
         <input name="prenom" value={nom} maxLength={NOM_MAX} onChange={(e) => setNom(e.target.value)} autoComplete="off" autoCapitalize="words" spellCheck={false} />
       </label>
       {invite === null && (
-        <Bouton s={1} disabled={occupe} onClick={() => entrer(false)}>
+        <Bouton disabled={occupe} onClick={() => entrer(false)}>
           Ouvrir une table
         </Bouton>
       )}
@@ -48,7 +48,7 @@ export function Porte({ invite = null, occupe = false, message = null, surEntrer
           <span>{invite ? 'Le code de la table' : 'Ou le code d’une table'}</span>
           <input name="code" value={code} maxLength={8} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="KZQB" autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="go" />
         </label>
-        <Bouton genre={invite ? 'crayon' : 'papier'} s={1} type="submit" disabled={occupe} onClick={(e) => { e.preventDefault(); entrer(true); }}>
+        <Bouton genre={invite ? 'ticket' : 'etiquette'} type="submit" disabled={occupe} onClick={(e) => { e.preventDefault(); entrer(true); }}>
           Rejoindre
         </Bouton>
       </div>

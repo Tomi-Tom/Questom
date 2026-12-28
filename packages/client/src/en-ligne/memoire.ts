@@ -1,6 +1,6 @@
 /**
  * Ce que le téléphone garde d'une partie en ligne : le code, le jeton de
- * reprise et le prénom. Jamais le mot ni la partie : au retour, le salon
+ * reprise et le prénom. Jamais les questions ni la partie : au retour, le salon
  * renvoie la vue. Stockage protégé comme partout dans le jeu.
  */
 

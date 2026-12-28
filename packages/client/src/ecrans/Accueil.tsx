@@ -1,20 +1,16 @@
 /**
- * L'accueil : la nappe. Le nom du jeu s'y écrit une ligne par personne, un vélo aussi, et
- * l'on peut gribouiller dessus tout de suite, comme en attendant le plat.
+ * L'accueil : le guichet lui-même. Au milieu, deux formulaires glissent l'un sur l'autre : on
+ * comprend le jeu avant d'avoir lu une règle.
  */
 import { LienArcade } from '@tombp/arcade';
-import type { Trait } from '@questom/engine';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { morceaux } from '@questom/engine';
+import { useEffect, useState } from 'react';
 
 import { Bouton } from '../composants/Bouton.js';
 import { Cadre } from '../composants/Cadre.js';
-import { Feuille } from '../composants/Feuille.js';
+import { Formulaire, QuestionACase } from '../composants/Formulaire.js';
 import { Porte, type Entree } from '../composants/Porte.js';
-import { useForme } from '../lib/ecran.js';
-import { POINT_DU_I, enseigne, velo } from '../lib/enseigne.js';
-import { lireDecale } from '../lib/memoire.js';
-import { typo } from '../lib/textes.js';
-import { TraitVif } from '../lib/vif.js';
+import { mouvementReduit, useForme } from '../lib/ecran.js';
 
 export interface Reprise {
   titre: string;
@@ -22,77 +18,75 @@ export interface Reprise {
   reprendre: () => void;
 }
 
-const identite = (i: number) => i;
-const GRIBOUILLIS_MAX = 24;
+/** Des exemples qui ne sont dans aucune famille : rien n'est gâché. */
+const EXEMPLES: readonly { modele: string; reponses: readonly [string, string] }[] = [
+  { modele: 'Que caches-tu [sous ton lit|à la douane] ?', reponses: ['des chaussettes', 'du saucisson'] },
+  { modele: 'Un cadeau pour [ta grand-mère|ton pire ennemi]', reponses: ['un gilet', 'un hérisson'] },
+  { modele: 'Combien de [cafés|siestes] par jour ?', reponses: ['deux', 'neuf'] },
+];
 
-export function Accueil({ reprises, surLocal, surEnLigne, surRegles, surMots }: { reprises: Reprise[]; surLocal: () => void; surEnLigne: (e: Entree | null) => void; surRegles: () => void; surMots: () => void }) {
-  const table = useForme() === 'table';
-  const depart = useMemo(() => [...enseigne(), ...velo()], []);
-  const [ajoutes, setAjoutes] = useState<Trait[]>([]);
-  const traits = useMemo(() => [...depart, ...ajoutes], [depart, ajoutes]);
-  const vif = useMemo(() => new TraitVif(), []);
-  /** La question n'arrive qu'une fois le dessin fini : le crayon ne passe jamais dessus. */
-  const [fini, setFini] = useState(false);
-  const crayon = useRef(6);
-  const [main, setMain] = useState(7);
-  const etat = useSyncExternalStore(vif.abonner, vif.etat);
+function Demonstration() {
+  const [{ i, ecarte }, setOu] = useState({ i: 0, ecarte: mouvementReduit() });
   useEffect(() => {
-    if (!vif.leve || vif.de === null) return;
-    const t: Trait = { joueur: vif.de, tour: 1, points: [...vif.points] };
-    setAjoutes((l) => [...l.slice(-GRIBOUILLIS_MAX), t]);
-    crayon.current = (crayon.current + 1) % 12;
-    setMain((crayon.current + 1) % 12);
-  }, [etat, vif]);
-  const prise = useMemo(() => ({ id: main, signe: main, encre: 'moyenne' as const, decale: lireDecale() }), [main]);
+    if (mouvementReduit()) return;
+    const t = window.setTimeout(() => setOu((o) => (o.ecarte ? { i: (o.i + 1) % EXEMPLES.length, ecarte: false } : { i: o.i, ecarte: true })), ecarte ? 4200 : 1900);
+    return () => window.clearTimeout(t);
+  }, [i, ecarte]);
+  const e = EXEMPLES[i]!;
   return (
-    <Cadre className="accueil" verre gauche={<LienArcade id="TBP-016" />}>
+    <div className="demonstration" aria-hidden="true">
+      <div className="comparaison" data-temps={ecarte ? 3 : 1} key={i}>
+        <Formulaire papier="vert" entete={<span>Pour tout le monde</span>}>
+          <QuestionACase morceaux={morceaux(e.modele, 0)} />
+          <p className="ecrit">{e.reponses[0]}</p>
+        </Formulaire>
+        <Formulaire papier="rose" entete={<span>Pour une seule personne</span>}>
+          <QuestionACase morceaux={morceaux(e.modele, 1)} />
+          <p className="ecrit">{e.reponses[1]}</p>
+        </Formulaire>
+      </div>
+    </div>
+  );
+}
+
+export function Accueil({ reprises, surLocal, surEnLigne, surRegles, surQuestions }: { reprises: Reprise[]; surLocal: () => void; surEnLigne: (e: Entree | null) => void; surRegles: () => void; surQuestions: () => void }) {
+  const table = useForme() === 'table';
+  return (
+    <Cadre className="accueil" gauche={<LienArcade id="TBP-016" />}>
       <main>
-        <h1 className="sr-only">Questom</h1>
-        <div className="centre">
-          <Feuille traits={traits} signeDe={identite} vif={vif} main={prise} rejeu={1} cadence={300} surRejeu={(i) => setFini(i === null)} legende="Questom, écrit au crayon, une couleur par lettre. Dessous, un vélo dessiné à plusieurs, et un sourire qui n’a rien à y faire.">
-            <Goutte />
-            <p className="question" data-la={fini || undefined}>{typo('Et qui n’avait pas le mot ?')}</p>
-          </Feuille>
+        <div className="titre">
+          <h1 aria-label="Questom">
+            <span aria-hidden="true">Questom</span>
+          </h1>
+          <p>Tout le monde répond à la même question. Sauf une personne, qui ne le sait pas.</p>
         </div>
-        <div className="menu-accueil">
-          <p className="pitch">{typo('Tout le monde dessine le même mot, une ligne chacun. Sauf quelqu’un, qui n’a pas le mot.')}</p>
+        <Demonstration />
+        <div className="portes">
           {reprises.map((r) => (
             <button key={r.titre} type="button" className="reprise" onClick={r.reprendre}>
               <strong>{r.titre}</strong>
               <span>{r.detail}</span>
             </button>
           ))}
+          <div className="porte-local">
+            {table && <h2>Un seul appareil</h2>}
+            {table && <p>On se le passe, de 3 à 12.</p>}
+            <Bouton onClick={surLocal}>{table ? 'Ouvrir les dossiers' : 'Sur un seul appareil'}</Bouton>
+          </div>
           {table ? (
-            <>
-              <section>
-                <h2>Autour de cet écran</h2>
-                <p>On se passe la souris, de 3 à 12.</p>
-                <Bouton s={0} onClick={surLocal}>
-                  Mettre la table
-                </Bouton>
-              </section>
-              <section>
-                <h2>Chacun le sien</h2>
-                <p>Ordinateurs et téléphones ensemble.</p>
-                <Porte surEntrer={surEnLigne} />
-              </section>
-            </>
-          ) : (
-            <div className="deux-voies">
-              <Bouton s={0} onClick={surLocal}>
-                Sur un seul téléphone
-              </Bouton>
-              <Bouton s={1} onClick={() => surEnLigne(null)}>
-                Chacun le sien
-              </Bouton>
+            <div className="porte-ligne">
+              <h2>Chacun le sien</h2>
+              <Porte surEntrer={surEnLigne} />
             </div>
+          ) : (
+            <Bouton onClick={() => surEnLigne(null)}>Chacun son appareil</Bouton>
           )}
-          <nav>
+          <nav className="liens">
             <button type="button" className="lien" onClick={surRegles}>
               Comment on joue
             </button>
-            <button type="button" className="lien" onClick={surMots}>
-              Les mots
+            <button type="button" className="lien" onClick={surQuestions}>
+              Les questions
             </button>
           </nav>
         </div>
@@ -100,11 +94,3 @@ export function Accueil({ reprises, surLocal, surEnLigne, surRegles, surMots }: 
     </Cadre>
   );
 }
-
-/** Le point du i. */
-const Goutte = () => (
-  <svg className="goutte" viewBox="0 0 40 40" aria-hidden="true" style={{ left: `${POINT_DU_I.x * 100}%`, top: `${POINT_DU_I.y * 100}%` }}>
-    <path d="M20 5 C28 4 35 12 34 21 C34 30 27 35 19 34 C10 34 5 27 6 19 C7 11 12 6 20 5 Z" fill="#8c1c3f" opacity=".88" />
-    <path d="M20 10 C26 10 30 15 29 21 C28 27 24 30 19 29" fill="none" stroke="#c65a7c" strokeWidth="2" strokeLinecap="round" />
-  </svg>
-);

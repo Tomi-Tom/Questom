@@ -1,9 +1,8 @@
-import { useMemo } from 'react';
+import { signe } from '../lib/signes.js';
 
-import { imageSigne, signe } from '../lib/signes.js';
-
-/** Le signe d'un convive, au crayon. Décoratif : le prénom est toujours écrit à côté, ou lu. */
-export function Signe({ s, className = '' }: { s: number; className?: string }) {
-  const url = useMemo(() => imageSigne(s), [s]);
-  return url ? <img className={`signe ${className}`} src={url} alt="" draggable={false} /> : <span className={`signe ${className}`} data-signe={signe(s).nom} />;
-}
+/** Le signe d'un dossier. Décoratif : le prénom est toujours écrit à côté, ou lu. */
+export const Signe = ({ s, className = '' }: { s: number; className?: string }) => (
+  <svg className={`signe ${className}`} viewBox="0 0 24 24" aria-hidden="true">
+    <path d={signe(s).trace} />
+  </svg>
+);

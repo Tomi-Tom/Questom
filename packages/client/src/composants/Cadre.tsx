@@ -4,10 +4,10 @@ import type { ReactNode } from 'react';
 
 import { Decor } from './Decor.js';
 
-export function Cadre({ className = '', surRetour, retour = 'Retour', gauche, verre = false, children }: { className?: string; surRetour?: () => void; retour?: string; gauche?: ReactNode; verre?: boolean; children: ReactNode }) {
+export function Cadre({ className = '', surRetour, retour = 'Retour', gauche, children }: { className?: string; surRetour?: () => void; retour?: string; gauche?: ReactNode; children: ReactNode }) {
   return (
     <div className={`ecran ${className}`}>
-      <Decor verre={verre} />
+      <Decor />
       <header className="barre-simple">
         {gauche ?? (
           <button type="button" className="retour" onClick={surRetour}>

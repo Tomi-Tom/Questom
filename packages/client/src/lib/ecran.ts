@@ -13,10 +13,16 @@ export function useHauteurVisible(): void {
       // Page agrandie avec deux doigts : ce n'est pas un clavier.
       if (Math.abs(v.scale - 1) > 0.01) return;
       document.documentElement.style.setProperty('--vue-h', `${Math.round(v.height)}px`);
+      // Sous le clavier d'iOS, la page a glissé vers le haut : la question serait hors de l'écran.
+      if (v.offsetTop > 0 || window.scrollY > 0) window.scrollTo(0, 0);
     };
     mesurer();
     v.addEventListener('resize', mesurer);
-    return () => v.removeEventListener('resize', mesurer);
+    v.addEventListener('scroll', mesurer);
+    return () => {
+      v.removeEventListener('resize', mesurer);
+      v.removeEventListener('scroll', mesurer);
+    };
   }, []);
 }
 
@@ -97,9 +103,6 @@ export const useForme = (): Forme =>
       return forme;
     },
   );
-
-/** Un petit téléphone debout : la même limite que dans `table.css`. */
-export const useCourt = (): boolean => useMedia('(max-height: 700px) and (orientation: portrait)');
 
 /** Une vraie souris, donc sans doute un clavier : les raccourcis s'écrivent sur les boutons. */
 export function useClavier(): boolean {

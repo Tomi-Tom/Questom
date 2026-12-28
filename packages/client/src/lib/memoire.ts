@@ -1,9 +1,9 @@
 /**
  * Ce que l'appareil garde : l'écran où l'on était, la partie sur un seul appareil, les
- * prénoms, les réglages. La partie contient le mot, mais rien ne l'affiche au retour :
- * il faut toujours maintenir son addition pour le lire.
+ * prénoms, les réglages. La partie contient les deux questions, mais rien ne les affiche au
+ * retour : il faut toujours dire que c'est bien soi avant de voir son formulaire.
  */
-import { NOM_MAX, nettoyer, relireOptions, type Options, type Partie } from '@questom/engine';
+import { NOM_MAX, nettoyer, relireOptions, type Bilan, type Options, type Partie } from '@questom/engine';
 
 export type Ecran = 'accueil' | 'local' | 'en-ligne';
 
@@ -32,7 +32,7 @@ export const ecrireEcran = (e: Ecran): void => ecrire('ecran', e, 'sessionStorag
 
 export function lirePartie(): Partie | null {
   const p = lire<Partie>('partie');
-  const saine = p?.version === 1 && Array.isArray(p.joueurs) && typeof p.manche === 'object' && Array.isArray(p.manche?.traits);
+  const saine = p?.version === 1 && Array.isArray(p.joueurs) && typeof p.manche === 'object' && Array.isArray(p.manche?.reponses);
   return saine && p.phase !== 'fin' ? p : null;
 }
 export const ecrirePartie = (p: Partie | null): void => ecrire('partie', p);
@@ -54,13 +54,26 @@ export const ecrireConvives = (l: Convive[]): void => ecrire('convives', l);
 export const lireOptions = (): Options => relireOptions(lire('options'));
 export const ecrireOptions = (o: Options): void => ecrire('options', o);
 
-/** Les mots de la soirée : oubliés le lendemain. */
+/** Les questions de la soirée : oubliés le lendemain. */
 export function lireSortis(): string[] {
-  const s = lire<{ le: number; mots: string[] }>('sortis');
-  return s && Array.isArray(s.mots) && Date.now() - s.le < 12 * 3600_000 ? s.mots : [];
+  const s = lire<{ le: number; cles: string[] }>('sortis');
+  return s && Array.isArray(s.cles) && Date.now() - s.le < 12 * 3600_000 ? s.cles : [];
 }
-export const ecrireSortis = (mots: string[]): void => ecrire('sortis', { le: Date.now(), mots: mots.slice(-3000) });
+export const ecrireSortis = (cles: string[]): void => ecrire('sortis', { le: Date.now(), cles: cles.slice(-3000) });
 
-/** Au doigt, la mine dépasse au-dessus de la main : on voit ce qu'on trace. */
-export const lireDecale = (): boolean => lire<boolean>('decale') ?? true;
-export const ecrireDecale = (v: boolean): void => ecrire('decale', v);
+
+/** Les questions de la partie, à relire à la fin. */
+export interface Archive {
+  manche: number;
+  bilan: Bilan;
+  /** Qui avait l'autre, déjà écrit : un parti n'est plus dans la liste des joueurs. */
+  noms: string;
+}
+export const lireArchives = (): Archive[] => {
+  const l = lire<Archive[]>('archives', 'sessionStorage');
+  return Array.isArray(l) ? l.filter((a) => typeof a?.bilan?.modele === 'string') : [];
+};
+export function archiver(a: Archive): void {
+  const l = a.manche === 1 ? [] : lireArchives().filter((x) => x.manche !== a.manche);
+  ecrire('archives', [...l, a].slice(-40), 'sessionStorage');
+}

@@ -57,9 +57,9 @@ export function useMaintien(surOuverture?: () => void): Maintien {
         if (estTouche(e)) fermer();
       },
       onBlur: fermer,
-      // À la souris, la page garde la main : Entrée passera à la suite au lieu de rouvrir l'addition.
+      // À la souris, la page garde la main : Entrée passera à la suite au lieu de rouvrir le formulaire.
       onMouseDown: (e) => e.preventDefault(),
-      // L'appui long ouvrirait le menu du navigateur par-dessus la porte.
+      // L'appui long ouvrirait le menu du navigateur par-dessus la question.
       onContextMenu: (e) => e.preventDefault(),
     },
   };

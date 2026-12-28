@@ -1,4 +1,4 @@
-/** Un choix sur la carte : on entoure au crayon ce qu'on veut, comme sur un vrai menu. */
+/** Un choix sur la fiche de réglages : on coche une case, comme sur un vrai formulaire. */
 import { useId, type ReactNode } from 'react';
 
 export function Choix<T extends string | number>({
@@ -24,9 +24,6 @@ export function Choix<T extends string | number>({
         {choix.map((c) => (
           <label key={String(c.v)} className={c.v === valeur ? 'pris' : ''}>
             <input type="radio" name={id} checked={c.v === valeur} onChange={() => surChoix(c.v)} aria-label={c.lu ?? c.nom} />
-            <svg viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">
-              <path pathLength="1" d="M22 7 C50 -1 92 4 97 23 C100 43 62 50 34 47 C6 45 -2 28 6 16 C14 5 46 1 72 6" />
-            </svg>
             <span>{c.nom}</span>
           </label>
         ))}
@@ -51,7 +48,7 @@ export function Case({ titre, aide, valeur, surChoix, bloque = false }: { titre:
 
 export const Coche = () => (
   <svg className="coche" viewBox="0 0 34 34" aria-hidden="true">
-    <path className="coche-boite" d="M5 6 L29 5 L30 28 L6 30 Z" />
-    <path className="coche-trait" pathLength="1" d="M9 17 L15 25 L31 3" />
+    <path className="coche-boite" d="M4 6h25v25H4z" />
+    <path className="coche-trait" pathLength="1" d="M8 10l17 17M26 9L8 28" />
   </svg>
 );

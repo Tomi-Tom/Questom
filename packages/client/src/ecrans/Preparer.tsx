@@ -1,11 +1,11 @@
-/** Mettre la table sur un seul appareil : qui est là, avec quel crayon, et la carte. */
+/** Ouvrir la partie sur un seul appareil : un dossier par personne, et les réglages. */
 import { ErreurQuestom, JOUEURS_MAX, JOUEURS_MIN, NOM_MAX, cleNom, type Options } from '@questom/engine';
-import { useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type CSSProperties, type FormEvent } from 'react';
 
 import { Bouton } from '../composants/Bouton.js';
 import { Cadre } from '../composants/Cadre.js';
-import { Carte } from '../composants/Carte.js';
-import { Mots } from '../composants/Mots.js';
+import { Questions } from '../composants/Questions.js';
+import { Reglages } from '../composants/Reglages.js';
 import { Signe } from '../composants/Signe.js';
 import { useForme } from '../lib/ecran.js';
 import { useRetour } from '../lib/retour.js';
@@ -28,7 +28,7 @@ export function Preparer({ surJouer, surRetour }: { surJouer: (l: Convive[], o: 
     return l;
   });
   const [options, setOptions] = useState(lireOptions);
-  const [mots, setMots] = useState(false);
+  const [questions, setQuestions] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   const grand = useForme() === 'table';
@@ -61,7 +61,7 @@ export function Preparer({ surJouer, surRetour }: { surJouer: (l: Convive[], o: 
       await surJouer(presents, options);
     } catch (x) {
       setOccupe(false);
-      setErreur(x instanceof ErreurQuestom ? x.message : 'Les mots ne sont pas arrivés. Vérifie ta connexion et réessaie.');
+      setErreur(x instanceof ErreurQuestom ? x.message : 'Les questions ne sont pas arrivées. Vérifie ta connexion et réessaie.');
     }
   };
   return (
@@ -69,13 +69,13 @@ export function Preparer({ surJouer, surRetour }: { surJouer: (l: Convive[], o: 
       <main>
         <form className="registre" onSubmit={(e) => void jouer(e)}>
           <div className="registre-tete">
-            <h1>{typo('Qui est à table ?')}</h1>
-            <p className="aide">Dans l’ordre où vous êtes assis. {grand ? 'Clique sur une assiette' : 'Touche un crayon'} pour en changer.</p>
+            <h1>{typo('Qui joue ?')}</h1>
+            <p className="aide">Dans l’ordre où vous êtes assis. {grand ? 'Clique sur' : 'Touche'} un signe pour en changer.</p>
           </div>
           <ol ref={liste} data-n={convives.length}>
             {convives.map((c, i) => (
-              <li key={i} data-long={c.nom.length > 10 || undefined}>
-                <button type="button" className="pot" onClick={() => changer(i, { signe: libre(convives, c.signe + 1) })} aria-label={`Crayon ${SIGNES[c.signe]!.nom}. En changer.`}>
+              <li key={i} style={{ '--teinte': SIGNES[c.signe]!.couleur } as CSSProperties}>
+                <button type="button" className="pot" onClick={() => changer(i, { signe: libre(convives, c.signe + 1) })} aria-label={`Signe ${SIGNES[c.signe]!.nom}. En changer.`}>
                   <Signe s={c.signe} />
                 </button>
                 <input
@@ -98,7 +98,7 @@ export function Preparer({ surJouer, surRetour }: { surJouer: (l: Convive[], o: 
                 {convives.length > JOUEURS_MIN && (
                   <button type="button" className="oter" aria-label={`Retirer ${c.nom || `le prénom ${i + 1}`}`} onClick={() => setConvives((l) => l.filter((_, k) => k !== i))}>
                     <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 6 C10 11 14 14 19 19 M19 5 C14 10 10 14 5 19" />
+                      <path d="M6 6l12 12M18 6L6 18" />
                     </svg>
                   </button>
                 )}
@@ -107,7 +107,7 @@ export function Preparer({ surJouer, surRetour }: { surJouer: (l: Convive[], o: 
             {grand &&
               Array.from({ length: JOUEURS_MAX - convives.length }, (_, i) => (
                 <li key={`vide${i}`} className="vide">
-                  <button type="button" onClick={ajouter} aria-label="Ajouter une chaise">
+                  <button type="button" onClick={ajouter} aria-label="Ajouter quelqu’un">
                     <span aria-hidden="true">+</span>
                   </button>
                 </li>
@@ -115,23 +115,23 @@ export function Preparer({ surJouer, surRetour }: { surJouer: (l: Convive[], o: 
           </ol>
           {!grand && convives.length < JOUEURS_MAX && (
             <button type="button" className="lien" onClick={ajouter}>
-              Ajouter une chaise
+              Ajouter quelqu’un
             </button>
           )}
         </form>
-        <Carte options={options} surOptions={regler} joueurs={Math.max(presents.length, JOUEURS_MIN)} surMots={() => setMots(true)} />
+        <Reglages options={options} surOptions={regler} joueurs={Math.max(presents.length, JOUEURS_MIN)} surQuestions={() => setQuestions(true)} />
         <div className="depart">
           {erreur && (
             <p className="erreur" role="alert">
               {typo(erreur)}
             </p>
           )}
-          <Bouton s={0} onClick={() => void jouer()} disabled={occupe}>
-            Distribuer les additions
+          <Bouton onClick={() => void jouer()} disabled={occupe}>
+            Distribuer les formulaires
           </Bouton>
         </div>
       </main>
-      {mots && <Mots options={options} surOptions={regler} surFermer={() => setMots(false)} />}
+      {questions && <Questions options={options} surOptions={regler} surFermer={() => setQuestions(false)} />}
     </Cadre>
   );
 }

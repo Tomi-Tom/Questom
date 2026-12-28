@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "La page de Questom (React + Vite) : la nappe, les crayons, un seul appareil ou chacun le sien",
+  "description": "La page de Questom (React + Vite) : le guichet, les formulaires, un seul appareil ou chacun le sien",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -17,8 +17,8 @@
     "@tombp/arcade": "file:../../vendor/tombp-arcade-0.2.7.tgz",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "@fontsource-variable/shantell-sans": "^6.0.1",
-    "@fontsource-variable/bricolage-grotesque": "^6.0.1"
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource/patrick-hand": "^6.0.1"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "^6.6.3",

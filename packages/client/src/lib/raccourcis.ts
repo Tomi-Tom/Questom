@@ -24,7 +24,7 @@ const occupe = (e: KeyboardEvent): boolean =>
   dansUnChamp(document.activeElement) ||
   document.querySelector('[role="dialog"]') !== null;
 
-/** Une touche (« Enter », « z »…) et ce qu'elle fait. */
+/** Une touche (« Enter », « 1 »…) et ce qu'elle fait. */
 export type Raccourcis = Record<string, (() => void) | false | null | undefined>;
 
 const touche = (e: KeyboardEvent): string => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
