@@ -1,18 +1,17 @@
 /**
  * Un salon : une table, une partie, et l'autorité. Il fait tourner le moteur, n'envoie à
- * chacun que sa vue, relaie le trait en cours, et garde la place de qui perd le réseau.
+ * chacun que sa vue, et garde la place de qui perd le réseau.
  */
 import {
   ErreurQuestom,
   JOUEURS_MAX,
   JOUEURS_MIN,
-  LONGUEUR_ENCRE,
   NOM_MAX,
   OPTIONS_DEPART,
-  Plume,
+  REPONSE_MAX,
   TENTATIVE_MAX,
-  aQui,
   attendus,
+  changerQuestion,
   cleNom,
   forcer,
   jouer,
@@ -26,18 +25,20 @@ import {
   type Action,
   type Options,
   type Partie,
+  type Question,
 } from '@questom/engine';
-import { estTheme, tirerMot } from '@questom/engine/mots';
+import { BIBLIOTHEQUE } from '@questom/engine/bibliotheque';
+import { estFamille, estTheme, tirerQuestion } from '@questom/engine/questions';
 
-import { MORCEAU_MAX, VERSION_PROTOCOLE, type CodeErreurSalon, type MessageServeur, type VueSalon } from './protocole.js';
+import { VERSION_PROTOCOLE, type CodeErreurSalon, type MessageServeur, type VueSalon } from './protocole.js';
 
 /** Absent depuis si longtemps, on joue sans lui. */
 export const ABSENCE_MS = 20_000;
 /** Un geste attendu depuis si longtemps : l'hôte peut passer. */
 export const PATIENCE_MS = 40_000;
 export const CONNEXIONS_MAX = 40;
-/** Le temps du voyage : on ne coupe pas quelqu'un qui a posé à la dernière seconde. */
-const MARGE_MS = 900;
+/** Le temps du voyage : l'appareil envoie de lui-même ce qui est commencé, juste avant la fin. */
+export const MARGE_MS = 1500;
 
 export interface Siege {
   id: number;
@@ -57,7 +58,7 @@ export interface EtatSalon {
   suivant: number;
   options: Options;
   partie: Partie | null;
-  /** Les mots de la soirée, d'une partie à l'autre. */
+  /** Les questions de la soirée, d'une partie à l'autre. */
   sortis: string[];
   /** Depuis quand on attend le geste en cours. */
   attente: number;
@@ -92,10 +93,16 @@ const illisible = (): never => {
 };
 
 /** Relit une action venue du réseau champ par champ : rien d'autre ne passe. */
-function lireAction(x: unknown): Exclude<Action, { t: 'poser' }> {
+function lireAction(x: unknown): Action {
   if (!estObjet(x)) return illisible();
   switch (x.t) {
-    case 'lu':
+    case 'repondre': {
+      const v = x.valeur;
+      const bon = typeof v === 'string' ? v.length <= REPONSE_MAX * 4 : typeof v === 'number' && Number.isInteger(v);
+      return bon ? { t: 'repondre', valeur: v as string | number } : illisible();
+    }
+    case 'montrer':
+    case 'scruter':
     case 'renoncer':
       return { t: x.t };
     case 'voter':
@@ -113,8 +120,6 @@ export class Salon {
   private etat: EtatSalon;
   private readonly maintenant: () => number;
   private readonly connexions = new Map<string, Envoi>();
-  /** Le trait en cours. Il ne survit pas à une coupure : l'appareil le renvoie. */
-  private vif: { de: number; plume: Plume } | null = null;
   /** Appelé après chaque changement (le Worker y écrit son stockage). */
   surChangement: (() => void) | null = null;
 
@@ -181,7 +186,6 @@ export class Salon {
     s.cx = null;
     s.depuis = this.maintenant();
     this.etat.vuVivant = this.maintenant();
-    if (this.vif?.de === s.id) this.effacerVif();
     this.diffuser();
   }
 
@@ -205,12 +209,6 @@ export class Salon {
       }
       const s = this.siegeDe(cx);
       if (!s) throw new Refus('pas-assis', 'Entre d’abord dans la partie.');
-      // Le trait en cours ne change pas la partie : il file aux autres, sans rien enregistrer.
-      if (m.t === 'trace') return this.tracer(s, m);
-      if (m.t === 'effacer') {
-        if (this.vif?.de === s.id) this.effacerVif();
-        return;
-      }
       this.agir(s, m);
       this.diffuser();
     } catch (e) {
@@ -229,10 +227,7 @@ export class Salon {
     if (typeof m.jeton === 'string' && m.jeton !== '') {
       const s = this.etat.sieges.find((x) => x.jeton === m.jeton);
       if (s) {
-        if (s.cx) {
-          this.connexions.get(s.cx)?.({ t: 'adieu', raison: 'remplace' });
-          if (this.vif?.de === s.id) this.effacerVif();
-        }
+        if (s.cx) this.connexions.get(s.cx)?.({ t: 'adieu', raison: 'remplace' });
         s.cx = cx;
         s.depuis = null;
         this.accueillir(envoyer, s);
@@ -256,36 +251,6 @@ export class Salon {
 
   private accueillir(envoyer: Envoi, s: Siege): void {
     envoyer({ t: 'bienvenue', code: this.etat.code, jeton: s.jeton });
-    envoyer({ t: 'dessin', traits: this.etat.partie?.manche.traits ?? [] });
-    if (this.vif) envoyer({ t: 'vif', de: this.vif.de, p: this.vif.plume.points, debut: true });
-  }
-
-  // ─── Le trait en direct ───────────────────────────────────────────────────
-
-  private tracer(s: Siege, m: Record<string, unknown>): void {
-    const p = m.p;
-    if (!Array.isArray(p) || p.length === 0 || p.length > MORCEAU_MAX || p.length % 2 !== 0 || !p.every((v) => typeof v === 'number' && Number.isFinite(v))) return illisible();
-    const partie = this.etat.partie;
-    // En retard d'un tour (temps écoulé) : rien à dire, la vue suivante remet l'écran d'accord.
-    if (!partie || partie.phase !== 'dessin' || aQui(partie) !== s.id) return;
-    if (m.debut === true) this.vif = { de: s.id, plume: new Plume(LONGUEUR_ENCRE[partie.options.encre]) };
-    if (!this.vif || this.vif.de !== s.id) return;
-    const { plume } = this.vif;
-    const avant = plume.points.length;
-    for (let i = 0; i < p.length; i += 2) plume.aller(p[i] as number, p[i + 1] as number);
-    const neufs = plume.points.slice(avant);
-    if (neufs.length || m.debut === true) this.aTous({ t: 'vif', de: s.id, p: neufs, ...(m.debut === true ? { debut: true } : {}) }, s.cx);
-  }
-
-  private effacerVif(): void {
-    if (!this.vif) return;
-    const cx = this.etat.sieges.find((s) => s.id === this.vif!.de)?.cx ?? null;
-    this.vif = null;
-    this.aTous({ t: 'vif-efface' }, cx);
-  }
-
-  private aTous(m: MessageServeur, sauf: string | null = null): void {
-    for (const s of this.etat.sieges) if (s.cx && s.cx !== sauf) this.connexions.get(s.cx)?.(m);
   }
 
   // ─── La partie ────────────────────────────────────────────────────────────
@@ -300,13 +265,13 @@ export class Salon {
       case 'options':
         hote();
         if (enCours && partie.phase !== 'bilan') throw new Refus('message', 'On règle la partie entre deux manches.');
-        this.etat.options = relireOptions(m.options, estTheme);
+        this.etat.options = relireOptions(m.options, estTheme, estFamille);
         return;
       case 'signe': {
-        if (enCours) throw new Refus('message', 'On change de crayon avant la partie.');
+        if (enCours) throw new Refus('message', 'On change de signe avant la partie.');
         const signe = m.signe;
         if (!Number.isInteger(signe) || (signe as number) < 0 || (signe as number) >= JOUEURS_MAX) return illisible();
-        if (this.etat.sieges.some((x) => x.signe === signe && x !== s)) throw new Refus('message', 'Ce crayon est déjà pris.');
+        if (this.etat.sieges.some((x) => x.signe === signe && x !== s)) throw new Refus('message', 'Ce signe est déjà pris.');
         s.signe = signe as number;
         return;
       }
@@ -323,20 +288,16 @@ export class Salon {
         if (!enCours || !this.peutPasser()) throw new Refus('message', 'Laisse encore un instant.');
         for (const id of attendus(partie)) this.sansLui(id);
         return;
-      case 'poser': {
-        if (!partie || partie.phase !== 'dessin' || aQui(partie) !== s.id) throw new Refus('trait', 'Trop tard, le tour est passé.');
-        const points = this.vif?.de === s.id ? this.vif.plume.points : [];
-        if (points.length === 0 || points.length / 2 !== m.n) {
-          this.effacerVif();
-          throw new Refus('trait', 'Ta ligne s’est perdue en route. Retrace-la.');
-        }
-        this.poserPartie(jouer(partie, s.id, { t: 'poser', points }));
+      case 'changer':
+        hote();
+        if (!enCours) throw new Refus('message', 'La partie n’a pas commencé.');
+        this.poserPartie(changerQuestion(partie, this.tirer()));
+        this.etat.sortis = this.etat.partie!.sortis;
         return;
-      }
       case 'jouer': {
         const action = lireAction(m.action);
         if (!partie) throw new Refus('message', 'La partie n’a pas commencé.');
-        if (action.t === 'accorder') hote();
+        if (action.t === 'accorder' || action.t === 'montrer' || action.t === 'scruter') hote();
         this.poserPartie(jouer(partie, s.id, action));
         return;
       }
@@ -354,47 +315,51 @@ export class Salon {
     }
   }
 
+  private graine(): number {
+    return (this.options.graine ?? graineAleatoire)();
+  }
+  private tirer(): Question {
+    return tirerQuestion(this.etat.options, this.etat.sortis, this.graine(), BIBLIOTHEQUE);
+  }
+
   private commencer(): void {
     const { partie, options } = this.etat;
-    const graine = (this.options.graine ?? graineAleatoire)();
     const joueur = ({ id, nom, signe }: Siege) => ({ id, nom, signe });
     if (partie && partie.phase !== 'fin' && partie.phase !== 'bilan') throw new Refus('message', 'La manche est en cours.');
-    const secret = tirerMot(options, this.etat.sortis, graine);
     if (partie?.phase === 'bilan') {
       const assis = new Set(partie.joueurs.filter((j) => !j.parti).map((j) => j.id));
-      this.poserPartie(mancheSuivante(partie, secret, options, this.etat.sieges.filter((x) => !assis.has(x.id) && x.cx).map(joueur)));
+      this.poserPartie(mancheSuivante(partie, this.tirer(), options, this.etat.sieges.filter((x) => !assis.has(x.id) && x.cx).map(joueur)));
     } else {
       const presents = this.etat.sieges.filter((x) => x.cx);
       if (presents.length < JOUEURS_MIN) throw new Refus('message', `Il faut être au moins ${JOUEURS_MIN} pour commencer.`);
-      this.poserPartie(nouvellePartie(presents.map(joueur), options, secret, graine, this.etat.sortis));
+      this.poserPartie(nouvellePartie(presents.map(joueur), options, this.tirer(), this.graine(), this.etat.sortis));
     }
     this.etat.sortis = this.etat.partie!.sortis;
   }
 
-  /** Range la nouvelle partie, annonce les traits posés, et relance l'horloge si on a changé d'étape. */
+  /** Range la nouvelle partie, et relance l'horloge si on a changé d'étape. */
   private poserPartie(p: Partie): void {
-    const avant = this.etat.partie;
-    const etape = (x: Partie | null) => (x ? `${x.manche.numero} ${x.phase} ${x.manche.tour} ${x.manche.rang} ${x.manche.scrutins.length}` : '');
+    const etape = (x: Partie | null) =>
+      x ? `${x.manche.numero} ${x.sortis.length} ${x.phase} ${x.manche.montree} ${x.manche.scrutins.length} ${x.manche.chances.filter((c) => c.texte !== null).length}` : '';
+    const avant = etape(this.etat.partie);
     this.etat.partie = p;
-    const nouvelle = !avant || avant.manche.numero !== p.manche.numero || p.manche.traits.length < avant.manche.traits.length || avant.phase === 'fin';
-    if (nouvelle) this.aTous({ t: 'dessin', traits: p.manche.traits });
-    else for (const trait of p.manche.traits.slice(avant.manche.traits.length)) this.aTous({ t: 'pose', trait });
-    if (etape(avant) === etape(p) && !nouvelle) return;
-    this.vif = null;
+    if (avant === etape(p)) return;
     this.etat.attente = this.maintenant();
     this.passable = false;
-    this.etat.echeance = p.phase === 'dessin' && p.options.temps > 0 ? this.maintenant() + p.options.temps * 1000 + MARGE_MS : null;
+    const { tempsReponse, tempsDebat, commune } = p.options;
+    // La discussion ne commence qu'une fois la question sur la table (ou tout de suite, en aveugle).
+    const secondes = p.phase === 'reponse' ? tempsReponse : p.phase === 'lecture' && (p.manche.montree || commune === 'apres') ? tempsDebat : 0;
+    this.etat.echeance = secondes > 0 ? this.maintenant() + secondes * 1000 + MARGE_MS : null;
   }
 
   private sansLui(id: number): void {
     const p = this.etat.partie;
-    if (p) this.poserPartie(forcer(p, id, this.vif?.de === id ? this.vif.plume.points : null));
+    if (p) this.poserPartie(forcer(p, id));
   }
 
   private retirer(s: Siege, raison: 'expulse' | 'parti'): void {
     if (s.cx) this.connexions.get(s.cx)?.({ t: 'adieu', raison });
     this.etat.sieges = this.etat.sieges.filter((x) => x !== s);
-    if (this.vif?.de === s.id) this.effacerVif();
     if (this.etat.partie) this.poserPartie(quitter(this.etat.partie, s.id));
     if (this.etat.hote === s.id) this.passerLaTable();
     this.etat.vuVivant = this.maintenant();
@@ -422,7 +387,7 @@ export class Salon {
       hote: this.etat.hote,
       membres: this.etat.sieges.map(({ id, nom, signe, cx }) => ({ id, nom, signe, connecte: cx !== null })),
       options: this.etat.options,
-      partie: partie && { ...vuePour({ ...partie, manche: { ...partie.manche, traits: [] } }, s.id) },
+      partie: partie && vuePour(partie, s.id),
       reste: echeance === null ? null : Math.max(0, echeance - MARGE_MS - this.maintenant()),
       peutPasser: s.id === this.etat.hote && this.peutPasser(),
     };
@@ -438,7 +403,7 @@ export class Salon {
   }
 
   private passable = false;
-  /** Chaque seconde : le temps d'une ligne, les absents, et la table qui change de main. */
+  /** Chaque seconde : le temps qui file, les absents, et la table qui change de main. */
   tic(): void {
     if (!this.etat.sieges.some((s) => s.cx)) return;
     const t = this.maintenant();
@@ -456,6 +421,10 @@ export class Salon {
           this.sansLui(id);
           change = true;
         }
+      if (tard && p.phase === 'lecture') {
+        this.poserPartie(jouer(p, p.joueurs[0]!.id, { t: 'scruter' }));
+        change = true;
+      }
     }
     if (change) this.diffuser();
     else if (this.peutPasser() !== this.passable) {

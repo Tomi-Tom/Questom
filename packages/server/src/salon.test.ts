@@ -1,15 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { OPTIONS_DEPART, aQui, attendus, type Options, type Trait } from '@questom/engine';
+import { OPTIONS_DEPART, attendus, combienDesigner, questionCommune, questionDe, type Options } from '@questom/engine';
 
 import { Garde, RAFALE_MAX } from './garde.js';
-import { MORCEAU_MAX, TAILLE_MESSAGE_MAX, genererCode, normaliserCode, type MessageServeur, type VueSalon } from './protocole.js';
-import { ABSENCE_MS, PATIENCE_MS, Salon } from './salon.js';
+import { TAILLE_MESSAGE_MAX, genererCode, normaliserCode, type MessageServeur, type VueSalon } from './protocole.js';
+import { ABSENCE_MS, MARGE_MS, PATIENCE_MS, Salon } from './salon.js';
 
 let t = 1_000;
 const neuf = (graine = 5) => new Salon('KZQB', { maintenant: () => t, graine: () => graine });
 const NOMS = ['Léa', 'Karim', 'Jeanne', 'Marius', 'Inès', 'Théo', 'Nadia', 'Paul', 'Zoé', 'Hugo', 'Salomé', 'Émile'];
-const LIGNE = [0.1, 0.1, 0.3, 0.3, 0.5, 0.2];
 
 let n = 0;
 class Tel {
@@ -30,8 +29,8 @@ class Tel {
   jouer(action: unknown) {
     return this.dire({ t: 'jouer', action });
   }
-  tracer(points = LIGNE) {
-    return this.dire({ t: 'trace', p: points, debut: true }).dire({ t: 'poser', n: points.length / 2 });
+  repondre(texte = `réponse de ${this.vue.moi}`) {
+    return this.jouer({ t: 'repondre', valeur: this.vue.partie!.forme === 'texte' ? texte : 1 });
   }
   couper() {
     this.s.deconnecter(this.cx);
@@ -49,12 +48,6 @@ class Tel {
     const e = this.recus.filter((m) => m.t === 'erreur').at(-1);
     return e?.t === 'erreur' ? e.code : null;
   }
-  /** Le dessin reconstruit comme le fait la page. */
-  get traits(): Trait[] {
-    let l: Trait[] = [];
-    for (const m of this.recus) if (m.t === 'dessin') l = m.traits; else if (m.t === 'pose') l = [...l, m.trait];
-    return l;
-  }
 }
 const asseoir = (combien: number, o: Partial<Options> = {}, s = neuf()) => {
   const tels = NOMS.slice(0, combien).map((nom) => new Tel(s).dire({ t: 'entrer', nom }));
@@ -64,12 +57,26 @@ const asseoir = (combien: number, o: Partial<Options> = {}, s = neuf()) => {
 const lancer = (combien: number, o: Partial<Options> = {}, graine = 5) => {
   const r = asseoir(combien, o, neuf(graine));
   r.hote.dire({ t: 'commencer' });
-  for (const x of r.tels) x.jouer({ t: 'lu' });
-  return { ...r, qui: () => r.de(aQui(r.s.partie!)!) };
+  return r;
+};
+/** Fait avancer la manche d'un geste. */
+const avancer = ({ s, hote, de }: ReturnType<typeof asseoir>) => {
+  const p = s.partie!;
+  if (p.phase === 'lecture') {
+    hote.jouer({ t: 'montrer' }).jouer({ t: 'scruter' });
+    return;
+  }
+  const x = de(attendus(p)[0]!);
+  if (p.phase === 'reponse') x.repondre();
+  else if (p.phase === 'chance') x.jouer({ t: 'deviner', texte: 'zzzz' });
+  else {
+    const { candidats, aDesigner } = x.vue.partie!;
+    x.jouer({ t: 'voter', pour: candidats.filter((c) => c !== x.vue.moi).slice(0, combienDesigner(aDesigner, candidats, x.vue.moi) || 1) });
+  }
 };
 
 describe('s’asseoir', () => {
-  it('le premier tient la table, chacun a son crayon, et il faut être trois', () => {
+  it('le premier tient la table, chacun a son signe, et il faut être trois', () => {
     const { tels, hote } = asseoir(2);
     expect(hote.vue).toMatchObject({ code: 'KZQB', hote: hote.vue.moi });
     expect(new Set(hote.vue.membres.map((m) => m.signe)).size).toBe(2);
@@ -87,7 +94,7 @@ describe('s’asseoir', () => {
     expect(new Tel(autre).dire({ t: 'entrer', nom: 'Zed', v: 99 }).erreur).toBe('version');
   });
 
-  it('on change de crayon, sauf pour celui d’un autre', () => {
+  it('on change de signe, sauf pour celui d’un autre', () => {
     const { tels } = asseoir(3);
     tels[1]!.dire({ t: 'signe', signe: 9 });
     expect(tels[0]!.vue.membres[1]!.signe).toBe(9);
@@ -96,11 +103,11 @@ describe('s’asseoir', () => {
 
   it('seul celui qui tient la table règle, lance et retire', () => {
     const { tels } = asseoir(4);
-    for (const m of [{ t: 'options', options: { lignes: 5 } }, { t: 'commencer' }, { t: 'expulser', id: 1 }]) {
+    for (const m of [{ t: 'options', options: { manches: 5 } }, { t: 'commencer' }, { t: 'expulser', id: 1 }]) {
       tels[1]!.recus = tels[1]!.recus.filter((x) => x.t !== 'erreur');
       expect(tels[1]!.dire(m).erreur).toBe('message');
     }
-    expect(tels[0]!.vue.options.lignes).toBe(2);
+    expect(tels[0]!.vue.options.manches).toBe(3);
     tels[0]!.dire({ t: 'expulser', id: tels[3]!.vue.moi });
     expect(tels[3]!.recus.at(-1)).toEqual({ t: 'adieu', raison: 'expulse' });
     expect(tels[0]!.vue.membres).toHaveLength(3);
@@ -109,143 +116,92 @@ describe('s’asseoir', () => {
 
 describe('des parties entières, sans fuite', () => {
   for (const [combien, imposteurs] of [[3, 1], [5, 2], [8, 3], [12, 'surprise']] as const)
-    it(`${combien} joueurs, ${imposteurs} : le mot n’arrive jamais chez un traître, son nom jamais chez les autres`, () => {
-      for (const vote of ['secret', 'ouvert'] as const) {
-        const { s, tels, hote, de } = asseoir(combien, { imposteurs, vote, manches: 2, apresVote: vote === 'secret' ? 'tour' : 'fin' }, neuf(combien * 7));
-        hote.dire({ t: 'commencer' });
+    it(`${combien} joueurs, ${imposteurs} : personne ne reçoit la question d’un autre, ni qui est l’imposteur`, () => {
+      for (const [vote, commune] of [['secret', 'avant'], ['ouvert', 'apres']] as const) {
+        const r = asseoir(combien, { imposteurs, vote, commune, manches: 2 }, neuf(combien * 7));
+        const { s, tels, hote } = r;
         for (let manche = 1; manche <= 2; manche++) {
-          const { secret, imposteurs: traitres } = s.partie!.manche;
           const depuis = tels.map((x) => x.bruts.length);
-          // La vue de départ est déjà partie : on la compte aussi.
-          depuis.forEach((d, i) => (depuis[i] = d - 1));
+          hote.dire({ t: 'commencer' });
+          const { manche: m } = s.partie!;
           for (let i = 0; i < 400 && s.partie!.phase !== 'bilan'; i++) {
-            const p = s.partie!;
-            const x = de(attendus(p)[0]!);
-            if (p.phase === 'distribution') x.jouer({ t: 'lu' });
-            else if (p.phase === 'dessin') x.tracer();
-            else if (p.phase === 'chance') x.jouer({ t: 'deviner', texte: 'zzzz' });
-            else {
-              const { candidats, aDesigner } = x.vue.partie!;
-              x.jouer({ t: 'voter', pour: candidats.filter((c) => c !== x.vue.moi).slice(0, aDesigner) });
-            }
             for (const [k, tel] of tels.entries()) {
-              const traitre = traitres.includes(tel.vue.moi);
-              if (s.partie!.manche.bilan) continue;
               const recu = tel.bruts.slice(depuis[k]).join('\n');
-              if (traitre) expect(recu).not.toContain(`"${secret.mot}"`);
-              expect(recu).not.toMatch(/"(secret|imposteurs)":[[{]/);
-              expect(recu).not.toContain('"jeton"');
+              const mienne = questionDe(m, tel.vue.moi);
+              const lue = JSON.stringify(mienne).slice(1, -1);
+              expect(recu).toContain(lue);
+              for (const id of m.participants) {
+                const autre = questionDe(m, id);
+                if (autre === mienne || (s.partie!.manche.montree && autre === questionCommune(m))) continue;
+                expect(recu).not.toContain(JSON.stringify(autre).slice(1, -1));
+              }
+              expect(recu).not.toContain(m.question.cle);
+              expect(recu).not.toMatch(/"imposteurs":\[|"modele"|"cote"|"imposteur"|"jeton"/);
+              if (s.partie!.phase === 'reponse') expect(recu).not.toMatch(/"reponses":\[\{/);
               if (vote === 'secret') expect(recu).not.toMatch(/"bulletins":\[\{/);
+              if (commune === 'apres') expect(recu).not.toMatch(/"commune":"[^a]/);
             }
+            avancer(r);
           }
           expect(s.partie!.phase).toBe('bilan');
-          for (const x of tels) {
-            expect(x.vue.partie!.bilan!.mot).toBe(secret.mot);
-            // Tout le monde a exactement le même dessin.
-            expect(x.traits).toEqual(s.partie!.manche.traits);
-          }
-          hote.dire({ t: manche === 2 ? 'terminer' : 'commencer' });
+          for (const x of tels) expect(x.vue.partie!.bilan!.modele).toBe(m.question.modele);
+          if (manche === 2) hote.dire({ t: 'terminer' });
         }
         expect(tels.at(-1)!.vue.partie!.phase).toBe('fin');
       }
     });
 
   it('messages faux, hors tour ou d’un inconnu : rien ne bouge', () => {
-    const { s, tels, qui } = lancer(4);
+    const { s, tels } = lancer(4);
     const avant = JSON.stringify(s.partie);
-    const autre = tels.find((x) => x !== qui())!;
-    const faux = [null, 3, [], { t: 'jouer' }, { t: 'jouer', action: { t: 'voter', pour: ['x'] } }, { t: 'jouer', action: { t: 'deviner', texte: 'x' } }, { t: 'poser', n: 3 }, { t: 'trace', p: LIGNE, debut: true }, { t: '???' }, { t: 'signe', signe: 2 }];
-    for (const m of faux) autre.dire(m);
+    const faux = [
+      null, 3, [], { t: 'jouer' }, { t: 'jouer', action: { t: 'voter', pour: ['x'] } }, { t: 'jouer', action: { t: 'voter', pour: [2] } },
+      { t: 'jouer', action: { t: 'deviner', texte: 'x' } }, { t: 'jouer', action: { t: 'repondre', valeur: { a: 1 } } },
+      { t: 'jouer', action: { t: 'repondre', valeur: 'x'.repeat(5000) } }, { t: 'jouer', action: { t: 'repondre', valeur: 1.5 } },
+      { t: 'jouer', action: { t: 'montrer' } }, { t: 'jouer', action: { t: 'scruter' } }, { t: 'changer' }, { t: '???' }, { t: 'signe', signe: 2 },
+    ];
+    for (const m of faux) tels[1]!.dire(m);
     const inconnu = new Tel(s);
     for (const m of faux) inconnu.dire(m);
     expect(inconnu.recus.every((m) => m.t === 'erreur')).toBe(true);
-    // Poser sans passer par le trait relayé : l'action n'est pas acceptée telle quelle.
-    qui().jouer({ t: 'poser', points: LIGNE });
     expect(JSON.stringify(s.partie)).toBe(avant);
   });
-});
 
-describe('le trait en direct', () => {
-  it('les autres le voient se dessiner, pas celui qui trace', () => {
-    const { tels, qui } = lancer(4);
-    const a = qui();
-    const b = tels.find((x) => x !== a)!;
-    const de = a.vue.moi;
-    a.recus = [];
-    b.recus = [];
-    a.dire({ t: 'trace', p: [0.1, 0.1, 0.2, 0.2], debut: true });
-    a.dire({ t: 'trace', p: [0.3, 0.3] });
-    expect(b.recus).toEqual([
-      { t: 'vif', de, p: [0.1, 0.1, 0.2, 0.2], debut: true },
-      { t: 'vif', de, p: [0.3, 0.3] },
-    ]);
-    expect(a.recus).toEqual([]);
-    a.dire({ t: 'effacer' });
-    expect(b.recus.at(-1)).toEqual({ t: 'vif-efface' });
-  });
-
-  it('le salon borne la ligne : encre, paquets trop gros, points hors feuille', () => {
-    const { s, tels, qui } = lancer(4, { encre: 'courte' });
-    const a = qui();
-    a.dire({ t: 'trace', p: Array.from({ length: MORCEAU_MAX + 2 }, () => 0.5), debut: true });
-    expect(a.erreur).toBe('message');
-    a.dire({ t: 'trace', p: [0.1, 0.1], debut: true });
-    for (let i = 0; i < 50; i++) a.dire({ t: 'trace', p: [i % 2 ? 0 : 40, 0.5] });
-    const vus = tels.find((x) => x !== a)!.recus.flatMap((m) => (m.t === 'vif' ? m.p : []));
-    expect(Math.max(...vus)).toBeLessThanOrEqual(1);
-    expect(vus.length).toBeLessThan(12);
-    a.dire({ t: 'poser', n: vus.length / 2 });
-    expect(s.partie!.manche.traits).toHaveLength(1);
-  });
-
-  it('une ligne incomplète n’est pas posée : on la redemande', () => {
-    const { s, qui } = lancer(4);
-    qui().dire({ t: 'trace', p: LIGNE, debut: true }).dire({ t: 'poser', n: 12 });
-    expect(qui().erreur).toBe('trait');
-    expect(s.partie!.manche.traits).toHaveLength(0);
-    qui().tracer();
-    expect(s.partie!.manche.traits).toHaveLength(1);
-  });
-
-  it('qui arrive au milieu d’un trait le voit depuis le début', () => {
-    const { s, tels, qui } = lancer(4);
-    const a = qui();
-    const b = tels.find((x) => x !== a)!;
-    a.dire({ t: 'trace', p: LIGNE, debut: true });
-    b.couper();
-    const retour = new Tel(s).dire({ t: 'entrer', jeton: b.jeton });
-    expect(retour.recus.find((m) => m.t === 'vif')).toMatchObject({ p: LIGNE, debut: true });
+  it('changer de question : tout repart, sans compter la manche', () => {
+    const { s, hote, tels } = lancer(4);
+    tels[1]!.repondre();
+    const avant = s.partie!.manche.question.cle;
+    hote.dire({ t: 'changer' });
+    expect(s.partie!.manche.question.cle).not.toBe(avant);
+    expect(s.partie!.manche).toMatchObject({ numero: 1, reponses: [] });
   });
 });
 
 describe('couper, revenir, partir', () => {
-  it('le jeton rend la place, le crayon, le secret et le dessin', () => {
-    const { s, tels, qui } = lancer(4);
-    qui().tracer();
-    const b = tels[2]!;
+  it('le jeton rend la place, le signe et le même formulaire', () => {
+    const { s, tels } = lancer(4);
+    const b = tels[2]!.repondre();
     const avant = b.vue;
     b.couper();
     expect(tels[0]!.vue.membres[2]!.connecte).toBe(false);
     const b2 = new Tel(s).dire({ t: 'entrer', jeton: b.jeton });
     expect(b2.vue.moi).toBe(avant.moi);
     expect(b2.vue.partie!.moi).toEqual(avant.partie!.moi);
-    expect(b2.traits).toEqual(s.partie!.manche.traits);
     expect(new Tel(s).dire({ t: 'entrer', jeton: 'faux' }).erreur).toBe('jeton-inconnu');
   });
 
-  it('un absent ne bloque personne : après un moment, on joue sans lui', () => {
-    const { s, tels, qui } = lancer(4);
-    const a = qui();
-    a.couper();
+  it('un absent ne bloque personne : après un moment, on fait sans sa réponse', () => {
+    const { s, tels } = lancer(4);
+    for (const x of tels.slice(1)) x.repondre();
+    tels[0]!.couper();
     s.tic();
-    expect(aQui(s.partie!)).toBe(a.vue.moi);
+    expect(s.partie!.phase).toBe('reponse');
     t += ABSENCE_MS;
     s.tic();
-    expect(aQui(s.partie!)).not.toBe(a.vue.moi);
-    // Il revient : il est toujours de la partie.
-    const retour = new Tel(s).dire({ t: 'entrer', jeton: a.jeton });
-    expect(retour.vue.partie!.participants).toContain(a.vue.moi);
-    expect(tels.length).toBe(4);
+    expect(s.partie!.phase).toBe('lecture');
+    // Il revient : il est toujours de la partie, et peut voter.
+    const retour = new Tel(s).dire({ t: 'entrer', jeton: tels[0]!.jeton });
+    expect(retour.vue.partie!.participants).toContain(tels[0]!.vue.moi);
   });
 
   it('celui qui tient la table disparaît : quelqu’un d’autre la reprend', () => {
@@ -259,29 +215,28 @@ describe('couper, revenir, partir', () => {
   });
 
   it('quelqu’un qui traîne : au bout d’un moment, l’hôte peut passer', () => {
-    const { s, hote, qui } = lancer(4);
-    const a = aQui(s.partie!);
+    const { s, tels, hote } = lancer(4);
+    for (const x of tels.slice(0, 3)) x.repondre();
     hote.dire({ t: 'passer' });
-    expect(aQui(s.partie!)).toBe(a);
+    expect(s.partie!.phase).toBe('reponse');
     t += PATIENCE_MS;
     s.tic();
     expect(hote.vue.peutPasser).toBe(true);
+    expect(tels[1]!.vue.peutPasser).toBe(false);
     hote.dire({ t: 'passer' });
-    expect(aQui(s.partie!)).not.toBe(a);
-    expect(qui().vue.partie!.aQui).toBe(aQui(s.partie!));
+    expect(s.partie!.phase).toBe('lecture');
   });
 
   it('partir en pleine manche laisse les autres finir ; un nouveau venu attend la suivante', () => {
-    const { s, tels, hote } = lancer(6);
-    const innocent = tels.slice(1).find((x) => !x.vue.partie!.moi!.traitre)!;
-    innocent.dire({ t: 'partir' });
-    expect(s.partie!.phase).toBe('dessin');
+    const { s, tels, hote, de } = lancer(6);
+    const [imp] = s.partie!.manche.imposteurs as [number];
+    tels.slice(1).find((x) => x.vue.moi !== imp)!.dire({ t: 'partir' });
+    expect(s.partie!.phase).toBe('reponse');
     const zed = new Tel(s).dire({ t: 'entrer', nom: 'Zed' });
     expect(zed.vue.partie!.moi).toBeNull();
-    expect(JSON.stringify(zed.vue)).not.toContain(`"${s.partie!.manche.secret.mot}"`);
-    const traitre = tels.find((x) => x.vue.partie!.moi?.traitre)!;
-    if (traitre !== hote) {
-      traitre.dire({ t: 'partir' });
+    for (const c of [0, 1] as const) expect(JSON.stringify(zed.vue)).not.toContain(JSON.stringify(questionDe({ ...s.partie!.manche, imposteurs: c ? [imp] : [] }, imp)).slice(1, -1));
+    if (de(imp) !== hote) {
+      de(imp).dire({ t: 'partir' });
       expect(s.partie!.manche.bilan!.gagnant).toBe('personne');
       hote.dire({ t: 'commencer' });
       expect(s.partie!.manche.participants).toContain(zed.vue.moi);
@@ -290,56 +245,62 @@ describe('couper, revenir, partir', () => {
 });
 
 describe('le temps', () => {
-  it('à l’échéance, la ligne commencée est posée ; rien de tracé, on passe', () => {
-    const { s, qui } = lancer(4, { temps: 15 });
-    expect(qui().vue.reste).toBeGreaterThan(14_000);
-    const a = qui();
-    a.dire({ t: 'trace', p: LIGNE, debut: true });
-    t += 16_000;
+  it('à l’échéance, les réponses se ferment ; après la discussion, on vote', () => {
+    const { s, hote, tels } = lancer(4, { tempsReponse: 30, tempsDebat: 60 });
+    expect(hote.vue.reste).toBe(30_000);
+    tels[1]!.repondre();
+    t += 30_000;
     s.tic();
-    expect(s.partie!.manche.traits).toEqual([{ joueur: a.vue.moi, tour: 1, points: LIGNE }]);
-    t += 16_000;
+    // Le temps du voyage : une réponse envoyée à la dernière seconde compte encore.
+    tels[2]!.repondre();
+    t += MARGE_MS;
     s.tic();
-    expect(s.partie!.manche.traits).toHaveLength(1);
-    expect(s.partie!.manche.rang).toBe(2);
+    expect(s.partie!.phase).toBe('lecture');
+    expect(s.partie!.manche.reponses.map((r) => r.valeur === null)).toEqual([true, false, false, true]);
+    expect(hote.vue.reste).toBeNull();
+    hote.jouer({ t: 'montrer' });
+    expect(hote.vue.reste).toBe(60_000);
+    t += 60_000 + MARGE_MS;
+    s.tic();
+    expect(s.partie!.phase).toBe('vote');
+    expect(hote.vue.reste).toBeNull();
   });
 });
 
 describe('le salon se range et se réveille', () => {
-  it('la partie reprend là où elle en était, avec les mots déjà sortis', () => {
-    const { s, tels, qui } = lancer(4);
-    qui().tracer();
+  it('la partie reprend là où elle en était, avec les questions déjà sorties', () => {
+    const { s, tels } = lancer(4);
+    tels[1]!.repondre();
     const s2 = new Salon('KZQB', { maintenant: () => t, graine: () => 5 }, JSON.parse(JSON.stringify(s.serialiser())));
-    const a = new Tel(s2).dire({ t: 'entrer', jeton: tels[0]!.jeton });
-    expect(a.traits).toHaveLength(1);
+    const a = new Tel(s2).dire({ t: 'entrer', jeton: tels[1]!.jeton });
+    expect(a.vue.partie!.moi!.reponse).toBeTruthy();
     expect(s2.serialiser().sortis).toHaveLength(1);
   });
 
-  it('dix manches de suite : jamais deux fois le même mot', () => {
-    const { s, hote } = lancer(3, { manches: 0, lignes: 1 }, 11);
-    const mots = [s.partie!.manche.secret.mot];
+  it('dix manches de suite : jamais deux fois la même question', () => {
+    const { s, hote } = lancer(3, { manches: 0 }, 11);
+    const cles = [s.partie!.manche.question.cle];
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     for (let i = 0; i < 9; i++) {
       for (let k = 0; k < 60 && s.partie!.phase !== 'bilan'; k++) {
         t += ABSENCE_MS + PATIENCE_MS;
         s.tic();
-        hote.dire({ t: 'passer' });
+        hote.dire({ t: 'passer' }).jouer({ t: 'montrer' }).jouer({ t: 'scruter' });
       }
       hote.dire({ t: 'commencer' });
-      mots.push(s.partie!.manche.secret.mot);
+      cles.push(s.partie!.manche.question.cle);
     }
-    expect(new Set(mots).size).toBe(10);
+    expect(new Set(cles).size).toBe(10);
   });
 });
 
 describe('la porte d’entrée', () => {
-  it('le débit : un vrai dessin passe, une rafale non', () => {
+  it('le débit : une vraie partie passe, une rafale non', () => {
     let h = 0;
     const g = new Garde(() => h);
-    // Vingt-deux bouts de trait par seconde pendant dix secondes.
-    for (let i = 0; i < 220; i++) {
-      h += 45;
-      expect(g.examiner('{"t":"trace"}').ok).toBe(true);
+    for (let i = 0; i < 100; i++) {
+      h += 150;
+      expect(g.examiner('{"t":"ping"}').ok).toBe(true);
     }
     let refus = 0;
     for (let i = 0; i < RAFALE_MAX * 2; i++) if (!g.examiner('{}').ok) refus++;

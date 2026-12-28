@@ -2,15 +2,15 @@
  * La garde à l'entrée de chaque connexion : taille des messages et débit.
  * Partagée par le serveur Node et le Worker.
  *
- * Pendant qu’on dessine, un appareil honnête envoie une vingtaine de bouts de trait par seconde ; on tolère des
- * rafales (soixante d’un coup, puis trente par seconde). Au-delà, les messages sont
- * ignorés avec un avertissement ; une connexion qui insiste est fermée.
+ * Un appareil honnête n'envoie que des gestes ; on tolère des rafales (quarante d’un coup,
+ * puis dix par seconde). Au-delà, les messages sont ignorés avec un avertissement ; une
+ * connexion qui insiste est fermée.
  */
 
 import { TAILLE_MESSAGE_MAX } from './protocole.js';
 
-export const RAFALE_MAX = 60;
-export const DEBIT_PAR_SECONDE = 30;
+export const RAFALE_MAX = 40;
+export const DEBIT_PAR_SECONDE = 10;
 /** Messages refusés d'affilée avant de fermer la connexion. */
 export const REFUS_AVANT_FERMETURE = 30;
 
