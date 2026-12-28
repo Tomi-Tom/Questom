@@ -105,8 +105,9 @@ Deux sources, mélangées au départ :
   `t Une odeur qui te [rappelle les vacances|met de bonne humeur]`. La lettre dit la forme de la réponse :
   `t` quelques mots, `n` un nombre, `p` quelqu'un de la table, `o` une note. Les piquantes sont à cocher.
 - **La réserve de mots d'Undertom**, glissée dans des phrases à trou. `npm run mots` relit Undertom (rangé à
-  côté) : 29 747 paires lues, 15 307 gardées, dont 2 032 pour tous les jours. Sont écartées les paires quasi
-  synonymes et les mots dont le genre ou la nature ne sont pas sûrs : la phrase doit rester en bon français.
+  côté) : 29 747 paires lues, 12 368 gardées, dont 752 pour tous les jours. Sont écartés les voisins trop
+  proches (« guitare sèche » et « guitare électrique » donneraient les mêmes réponses ; ceux du quotidien ont été
+  relus un par un, la liste est dans `scripts/trop-proches.json`) et les mots dont le genre ou la nature ne sont pas sûrs : la phrase doit rester en bon français.
 
 Une paire est bonne si une réponse donnée à l'une reste croyable pour l'autre, avec un doute.
 

@@ -38,8 +38,6 @@ t Qu'est-ce qui changerait dans un monde sans {le} ?
 t Dans quelle situation penses-tu {à} ?
 o Quelle note sur 10 donnes-tu {à} ?
 p Qui, à cette table, te fait penser {à} ?
-p Qui, à cette table, parlerait {de} pendant des heures ?
-n Combien de fois par an penses-tu {à} ?
 n:minutes Combien de minutes peux-tu parler {de} sans t'arrêter ?
 t1 Si {le} avait un prénom, ce serait lequel ?
 t1 Si {le} était un plat, ce serait lequel ?
@@ -50,11 +48,9 @@ t Un mensonge énorme à raconter sur {le}
 t Quelle question poserais-tu à un spécialiste {de} ?
 t Une règle à inventer d'urgence sur {le}
 p Qui, à cette table, écrirait une chanson d'amour sur {le} ?
-p À qui, à cette table, demanderais-tu un cours sur {le} ?
 o1 Sur 10, à quel point {le} te manquerait ?
 o Sur 10, à quel point es-tu spécialiste {de} ?
 n:euros Combien d'euros mettrais-tu dans un livre sur {le} ?
-n:jours Combien de jours peux-tu tenir sans penser {à} ?
 `;
 
 /** Les phrases propres à chaque nature, ajoutées à celles qui vont partout. */
@@ -82,7 +78,7 @@ o Sur 10, à quel point voudrais-tu {un} dans ton jardin ?
 `,
   // Les objets.
   O: `
-t À quoi peut servir {un}, à part son usage normal ?
+t1 À quoi peut servir {un}, à part son usage normal ?
 t Une bonne raison de partir en voyage avec {un}
 t Où serait-il gênant d'arriver avec {un} ?
 t Que ferait un extraterrestre avec {un} ?
@@ -202,8 +198,6 @@ t Un mensonge énorme à raconter sur « {nu} »
 t Une question à poser à un grand fan de « {nu} »
 o Sur 10, à quel point « {nu} » te manquerait ?
 p Qui, à cette table, te fait penser à « {nu} » ?
-p Qui, à cette table, pourrait parler de « {nu} » pendant une heure ?
-p À qui, à cette table, demanderais-tu d'expliquer « {nu} » ?
 o Une note sur 10 pour « {nu} »
 o Sur 10, à quel point connais-tu « {nu} » ?
 n:minutes Combien de minutes peux-tu parler de « {nu} » sans t'arrêter ?

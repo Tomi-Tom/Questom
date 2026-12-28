@@ -847,13 +847,15 @@ button.rond svg {
 }
 /* À six ou moins, les tampons se rangent à côté de l'onglet, sans toucher à la réponse. */
 .table[data-gens='peu'] .tampons {
-  --place: 42cqw;
+  --place: 45cqw;
   top: -0.55rem;
   bottom: auto;
 }
-.table:not([data-gens='peu']) .dossier[data-coup] .fiche > .ecrit {
-  --perdu: 3.4rem;
-  padding-bottom: 1.1rem;
+@container (min-height: 96px) {
+  .table:not([data-gens='peu']) .dossier[data-coup] .fiche > .ecrit {
+    --perdu: 3.4rem;
+    padding-bottom: 1.1rem;
+  }
 }
 .tampons .rond {
   place-items: center;
@@ -1072,7 +1074,17 @@ button.rond svg {
     display: flex;
   }
 }
-@container feuille (max-height: 35rem) {
+@container feuille (max-height: 28.5rem) {
+  .a-remplir .corps:has(.question:not([data-taille='s'])) + .pied {
+    display: none;
+  }
+}
+@container feuille (max-height: 37rem) {
+  .corps:has(.gens) + .pied {
+    display: none;
+  }
+}
+@container feuille (max-height: 48rem) {
   .corps:has(.gens[data-n='beaucoup']) + .pied {
     display: none;
   }
@@ -1213,6 +1225,42 @@ html[data-basse] .table[data-forme='poche'] {
     font-size: 1.125rem;
   }
 }
+/* Le bilan sur un écran bas : les deux feuilles se tassent, les dossiers restent lisibles. */
+html[data-basse] .table[data-forme='poche'][data-phase='bilan'] {
+  .consigne p {
+    display: none;
+  }
+  .comparaison {
+    --ecart: 0.5rem;
+  }
+  .comparaison .formulaire {
+    padding-block: 0.3rem 0.5rem;
+  }
+  .comparaison .formulaire > header {
+    margin-bottom: 0.1rem;
+    padding: 0;
+    border: 0;
+  }
+  .comparaison .question {
+    font-size: 1.125rem;
+  }
+}
+html[data-basse] .table[data-forme='poche'] {
+  .onglet {
+    padding-block: 0;
+  }
+  .fiche {
+    padding: 0.18rem;
+  }
+  .fiche > .ecrit {
+    --perdu: 1.9rem;
+    line-height: 0.96;
+  }
+}
+html[data-basse='fort'] .table[data-forme='poche'][data-gens='beaucoup'] .dossiers {
+  gap: 0.35rem 0.55rem;
+  padding-block: 0.4rem 0.2rem;
+}
 html[data-basse='fort'] .table[data-forme='poche'] {
   .devanture {
     padding-bottom: 1.15rem;
@@ -1268,6 +1316,32 @@ html[data-serre='fort'] .table[data-remplit]:not([data-forme='table']) {
   }
   .devanture:not(:has(.afficheur)) {
     padding-bottom: 0.8rem;
+  }
+  /* Les secondes passent dans le coin de la feuille. */
+  .devanture:has(.afficheur) {
+    position: absolute;
+    z-index: 5;
+    top: 0.5rem;
+    right: 1rem;
+    padding: 0;
+    box-shadow: none;
+  }
+  .devanture:has(.afficheur) .lieu {
+    display: none;
+  }
+  .devanture:has(.afficheur) .barre {
+    padding: 0;
+  }
+  .devanture:has(.afficheur) .afficheur {
+    min-width: 0;
+    padding: 0.1rem 0.35rem;
+    font-size: 1.25rem;
+  }
+  .devanture:has(.afficheur) ~ .centre {
+    padding-top: 0.3rem;
+  }
+  .devanture:has(.afficheur) ~ .centre .question {
+    padding-right: 1.4rem;
   }
   .formulaire {
     padding-block: 0.4rem 0.5rem;

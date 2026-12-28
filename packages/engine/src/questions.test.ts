@@ -38,8 +38,8 @@ describe('la réserve d’Undertom', () => {
     expect(THEMES_DEPART).toHaveLength(45);
     const quotidien = Object.values(RESERVE).flatMap((n) => Object.values(n)).join('|').split('|').length;
     const biblio = Object.values(BIBLIOTHEQUE).join('|').split('|').length;
-    expect(quotidien).toBeGreaterThan(1900);
-    expect(biblio).toBeGreaterThan(12000);
+    expect(quotidien).toBeGreaterThan(700);
+    expect(biblio).toBeGreaterThan(11000);
     for (const r of RAYONS) for (const t of r.themes) expect(t.id in RESERVE || t.id in BIBLIOTHEQUE, t.id).toBe(true);
     expect(RAYONS.flatMap((r) => r.themes).reduce((n, t) => n + t.nombre, 0)).toBe(quotidien + biblio);
   });

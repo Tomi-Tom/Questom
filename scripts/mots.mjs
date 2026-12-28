@@ -41,7 +41,7 @@ function code(brut) {
   const g = genres.get(m);
   if (!g) throw new Error(`Genre inconnu : « ${m} ». L'ajouter dans scripts/genres.json.`);
   if (g === '-') return null;
-  const garde = /^[nFM]/.test(g) || MAJUSCULES.test(m) || g === 'FP' || g === 'MP';
+  const garde = (/^[nFM]/.test(g) && !/^(Midi|Minuit|Décembre|Janvier)$/.test(m)) || MAJUSCULES.test(m) || g === 'FP' || g === 'MP';
   const nu = garde ? m : m[0].toLowerCase() + m.slice(1);
   const lettre = g.length === 2 ? 'p' : g.toLowerCase();
   const aspire = ASPIRES.test(m) && !MUETS.test(m);
@@ -87,9 +87,26 @@ function nature(theme, [a, b]) {
   return HORS[theme]?.has(a) || HORS[theme]?.has(b) ? 'G' : n;
 }
 
+// ─── Trop proches ───
+/**
+ * L'imposteur doit pouvoir se trahir. « Guitare sèche » et « guitare électrique » donnent les mêmes
+ * réponses : deux mots qui partagent une racine, ou qui commencent pareil, ne font pas une paire.
+ */
+const VIDES = new Set(['les', 'des', 'une', 'the', 'and', 'dans', 'pour', 'avec', 'sans']);
+const racinesDe = (m) => m.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length > 2 && !VIDES.has(x));
+function semblables(a, b) {
+  const [x, y] = [racinesDe(a), racinesDe(b)];
+  if (x[0] && x[0] === y[0]) return true;
+  const racines = x.filter((m) => m.length > 3).map((m) => m.slice(0, 5));
+  return y.some((m) => m.length > 3 && racines.includes(m.slice(0, 5)));
+}
+/** Le reste a été relu à la main, thème par thème : ici, les voisins qui n'ont pas assez d'écart. */
+const TROP_PROCHES = new Map(Object.entries(JSON.parse(fs.readFileSync('scripts/trop-proches.json', 'utf8'))).map(([t, l]) => [t, new Set(l.split('|'))]));
+
 // ─── Trier ───
 const vues = new Set();
 let lus = 0;
+let ecartees = 0;
 const garde = { reserve: 0, bibliotheque: 0 };
 const generales = new Set(u.IDS_GENERALES);
 const parTheme = new Map();
@@ -101,6 +118,10 @@ for (const p of u.PAIRES) {
   // Les paires les plus serrées d'Undertom (« potiron » et « citrouille ») donnent deux fois la
   // même question : personne ne pourrait se trahir, ni se justifier.
   if (p.difficulte === 3) continue;
+  if (semblables(...p.mots) || TROP_PROCHES.get(p.categorie)?.has(p.mots.join('/'))) {
+    ecartees += 1;
+    continue;
+  }
   const mots = p.mots.map(propre);
   const cle = [...mots].sort().join('/');
   if (vues.has(cle)) continue;
@@ -151,6 +172,7 @@ let b = `${TETE}\n/** thème → « mot/mot|mot/mot » */\nexport const BIBLIOTH
 for (const [id, m] of parTheme) if (!generales.has(id)) b += `  ${s(id)}: ${s(m.get('*').join('|'))},\n`;
 fs.writeFileSync(vers('bibliotheque-donnees.ts'), `${b}};\n`);
 console.log(`${lus} paires lues chez Undertom.`);
+console.log(`Écartées parce que trop proches : ${ecartees} (et toutes les plus serrées d'Undertom).`);
 console.log(`Gardées : ${garde.reserve} paires du quotidien, ${garde.bibliotheque} dans la bibliothèque.`);
 const parNature = {};
 for (const id of generales) for (const [n, l] of parTheme.get(id) ?? []) parNature[n] = (parNature[n] ?? 0) + l.length;

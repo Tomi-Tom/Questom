@@ -915,11 +915,11 @@ html[data-forme='table'] .accueil .demonstration .ecrit {
 html[data-forme='table'] .accueil .portes {
   grid-area: 1 / 2 / 3 / 3;
   align-content: center;
-  gap: 1.3rem;
-  padding-top: 6rem;
+  gap: 1.1rem;
+  padding-top: 4.4rem;
 }
 html[data-forme='table'] .porte-local {
-  padding: 1.2rem 1.6rem 1.4rem;
+  padding: 1rem 1.6rem 1.2rem;
   background: var(--feuille);
   box-shadow: 0 0.7rem 1.2rem rgb(20 14 40 / 0.45);
   rotate: -0.7deg;
@@ -932,7 +932,7 @@ html[data-forme='table'] .porte-ligne h2 {
   font-size: 2rem;
 }
 .porte-ligne {
-  padding: 1.4rem 1.6rem 1.3rem;
+  padding: 1.1rem 1.6rem 1.2rem;
   background: var(--feuille);
   box-shadow: 0 0.7rem 1.2rem rgb(20 38 30 / 0.4);
   rotate: 0.6deg;
