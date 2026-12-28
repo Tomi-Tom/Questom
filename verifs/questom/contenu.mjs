@@ -51,7 +51,7 @@ const lues = () => p.evaluate(() => JSON.parse(localStorage.getItem('questom.opt
 const bouge = new Set();
 let av = await lues();
 const toucher = async (zone) => {
-  const l = zone.locator('.choix label, .case');
+  const l = zone.locator('label');
   for (let i = 0; i < (await l.count()); i++) {
     if (await l.nth(i).evaluate((e) => e.querySelector('input').type === 'radio' && e.querySelector('input').checked)) continue;
     await p.tape(l.nth(i));

@@ -130,7 +130,8 @@ for (let tour = 0; tour < 900; tour++) {
     await vue('chance', { contraste: true });
     await p.locator('.tentative input').fill(manche === 1 ? versions(q)[q.cote] : 'Une question sur les chaussettes');
     await p.tape(p.but('C’est ça'));
-    await p.waitForFunction(() => document.querySelector('.table')?.dataset.phase === 'bilan');
+    await p.waitForFunction((k) => { const x = JSON.parse(localStorage.getItem('questom.partie')); return x.phase === 'bilan' || x.manche.chances.filter((c) => c.texte !== null).length > k; }, m.chances.filter((c) => c.texte !== null).length);
+    await p.waitForTimeout(150);
     continue;
   }
   if (phase === 'bilan') {

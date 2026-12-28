@@ -31,6 +31,9 @@ export interface Dossier {
   gain?: number | undefined;
 }
 
+/** De quoi écrire le plus gros possible sans déborder : sa longueur, et celle de son plus long mot. */
+const ampleur = (t: string): CSSProperties => ({ '--n': t.length, '--l': Math.max(...t.split(/[\s-]+/).map((m) => m.length)) }) as CSSProperties;
+
 /** Où va chaque dossier autour du sous-main : la moitié à gauche, la moitié à droite. */
 function placer(i: number, n: number): CSSProperties {
   const gauche = Math.ceil(n / 2);
@@ -67,11 +70,11 @@ export function Dossiers({ dossiers, autour, surChoix, choisis = [], bloque = fa
                 </span>
               )}
             </span>
-            <span className="fiche" data-vide={d.reponse === undefined || undefined} data-long={(d.reponse?.length ?? 0) > 20 || undefined} data-court={(d.reponse && d.reponse.length < 9) || undefined}>
-              {d.reponse === undefined ? d.fait && <span className="depose">déposé</span> : d.reponse === null ? <em>sans réponse</em> : <span className="ecrit">{typo(d.reponse)}</span>}
+            <span className="fiche" data-vide={d.reponse === undefined || undefined}>
+              {d.reponse === undefined ? d.fait && <span className="depose">déposé</span> : d.reponse === null ? <em>sans réponse</em> : <span className="ecrit" style={ampleur(d.reponse)}>{typo(d.reponse)}</span>}
             </span>
             {tampons.length > 0 && (
-              <span className="tampons" data-n={tampons.length > 5 ? 'serre' : undefined} aria-label={`${tampons.length} tampon${tampons.length > 1 ? 's' : ''}`}>
+              <span className="tampons" style={{ '--t': tampons.length } as CSSProperties} aria-label={`${tampons.length} tampon${tampons.length > 1 ? 's' : ''}`}>
                 {tampons.map((t, k) => (
                   <span key={k} className="rond" style={{ '--tourne': `${((k * 47 + i * 23) % 50) - 25}deg` } as CSSProperties}>
                     {t === null ? <b>!</b> : <Signe s={t} />}

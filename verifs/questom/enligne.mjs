@@ -82,7 +82,7 @@ for (let tour = 0; tour < 300; tour++) {
     const silencieux = muet && !passe ? r : null;
     for (const p of ici) {
       if (p === silencieux) continue;
-      const q = await repondre(p, { vue: photos.includes(p) ? p.vue : null, nom: p.nom });
+      const q = await repondre(p, { vue: photos.includes(p) ? p.vue : null, nom: p.nom, partage: false });
       m[p.moi] = nu(q.question);
       if (p === ici[0] && ici.length > 1) {
         await p.waitForSelector('.deposee');

@@ -6,7 +6,7 @@
 .table {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
 }
 .table .decor {
   display: none;
@@ -105,6 +105,7 @@ button.rond svg {
 }
 .centre {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
 }
 .centre > * {
@@ -139,8 +140,13 @@ button.rond svg {
 .notes {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  gap: 0.35rem;
-  margin-top: 0.8rem;
+  gap: 0.25rem;
+  margin: 0.8rem -0.7rem 0;
+}
+@media (max-width: 350px) {
+  .notes {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
 .notes button,
 .gens button {
@@ -242,7 +248,7 @@ button.rond svg {
 }
 .verso-tampon {
   padding: 0.3em 0.5em;
-  font-size: 1.5rem;
+  font-size: min(1.5rem, 6vw);
   rotate: -4deg;
 }
 .verso p {
@@ -270,9 +276,20 @@ button.rond svg {
 }
 
 /* ─── La comparaison ─── */
+/* Tant que les deux feuilles se touchent, on ne dit pas à qui est la rose. */
+.comparaison .formulaire > header span {
+  transition: opacity 0.4s;
+}
+.comparaison:is([data-temps='0'], [data-temps='1']):not([data-seul]) .formulaire > header span {
+  opacity: 0;
+}
+.comparaison:is([data-temps='0'], [data-temps='1']) .rose {
+  background-color: rgb(249 192 204 / 0.6);
+}
 .comparaison {
   isolation: isolate;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: 1fr;
   gap: 0.6rem;
   animation: none !important;
@@ -395,8 +412,8 @@ button.rond svg {
 }
 /* Un long prénom se resserre plutôt que de se couper. */
 .nom[data-long] {
-  font-size: 0.9em;
-  font-stretch: 78%;
+  font-size: max(0.9em, 14px);
+  font-stretch: 76%;
 }
 .onglet small {
   flex: none;
@@ -427,16 +444,29 @@ button.rond svg {
   overflow: hidden;
   padding: 0 0.5rem;
   background: var(--feuille);
-  font-size: clamp(0.95rem, 27cqh, 1.8rem);
   line-height: 1.02;
   text-align: center;
-  text-wrap: balance;
+  overflow-wrap: break-word;
 }
-.fiche[data-court] > .ecrit {
-  font-size: clamp(0.95rem, 38cqh, 2.7rem);
-}
-.fiche[data-long] > .ecrit {
-  font-size: clamp(0.9rem, 21cqh, 1.3rem);
+/* La plus grande taille qui tient : en une, deux, trois ou quatre lignes, sans couper un mot. */
+.fiche > .ecrit {
+  --large: calc(100cqw - 2 * var(--marge, 0.62rem));
+  --haut: calc(100cqh - var(--perdu, 2.1rem));
+  --cale: calc(var(--l) * 0.4);
+  padding-inline: 0.3rem;
+  font-size: clamp(
+    max(0.875rem, 14px),
+    min(
+      var(--large) / (var(--l) * 0.53),
+      max(
+        min(var(--haut) / 1.15, var(--large) / (var(--n) * 0.5)),
+        min(var(--haut) / 2.12, var(--large) / ((var(--n) / 2 + var(--cale)) * 0.5)),
+        min(var(--haut) / 3.12, var(--large) / ((var(--n) / 3 + var(--cale)) * 0.5)),
+        min(var(--haut) / 4.12, var(--large) / ((var(--n) / 4 + var(--cale)) * 0.5))
+      )
+    ),
+    var(--plafond, 2.5rem)
+  );
 }
 .fiche > em {
   color: var(--encre-douce);
@@ -458,9 +488,8 @@ button.rond svg {
   .fiche {
     padding: 0.15rem;
   }
-  .fiche > .ecrit,
-  .fiche[data-long] > .ecrit {
-    font-size: 0.9375rem;
+  .fiche > .ecrit {
+    --perdu: 1.5rem;
     line-height: 0.95;
   }
 }
@@ -499,14 +528,17 @@ button.rond svg {
   position: absolute;
   z-index: 2;
   right: 0.3rem;
-  bottom: 0.3rem;
+  bottom: -0.35rem;
   display: flex;
 }
 .tampons .rond {
   place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
-  margin-left: -0.35rem;
+  --d: 1.85rem;
+  flex: none;
+  width: var(--d);
+  height: var(--d);
+  /* Autant de tampons qu'il en faut, sans sortir du dossier. */
+  margin-left: min(-0.35rem, (100cqw - 0.9rem - var(--d)) / max(1, var(--t) - 1) - var(--d));
   border: 3px solid var(--tampon);
   border-radius: 50%;
   background: rgb(255 255 255 / 0.86);
@@ -514,8 +546,8 @@ button.rond svg {
   rotate: var(--tourne);
   animation: tombe 0.26s ease-out;
 }
-.tampons[data-n='serre'] .rond {
-  margin-left: -1rem;
+.tampons .rond:first-child {
+  margin-left: 0;
 }
 .tampons .signe {
   width: 1.15rem;
@@ -539,16 +571,16 @@ button.rond svg {
 .gain {
   position: absolute;
   z-index: 3;
-  top: -0.25rem;
-  right: -0.2rem;
-  padding: 0.1rem 0.5rem;
+  bottom: -0.4rem;
+  left: -0.25rem;
+  padding: 0.05rem 0.45rem;
   border-radius: 3px;
   background: var(--ticket);
   box-shadow: 0 2px 0 var(--ticket-bord);
   font-size: 1.25rem;
   font-weight: 850;
   line-height: 1.2;
-  rotate: 5deg;
+  rotate: -5deg;
   animation: tombe 0.3s 0.25s ease-out backwards;
 }
 
@@ -604,8 +636,23 @@ button.rond svg {
 .table[data-forme='poche'][data-gens='beaucoup'] .chemise {
   min-height: 8rem;
 }
-.table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .dossiers {
+/* Beaucoup de monde et peu de hauteur : trois colonnes, des cases plus hautes. */
+.table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .dossiers,
+html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .dossiers {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .dossiers li:last-child:nth-child(odd) {
+  grid-column: auto;
+  width: auto;
+}
+.table[data-forme='poche'][data-phase='bilan'][data-gens='beaucoup'] .onglet :is(.points, small),
+html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .onglet :is(.points, small) {
+  display: none;
+}
+html[data-basse] .table[data-forme='poche'][data-gens='beaucoup'] .onglet {
+  gap: 0.2rem;
+  min-width: 100%;
+  padding-inline: 0.25rem;
 }
 .table[data-gens='beaucoup']:is([data-phase='bilan'], [data-forme='couche']) .dossiers:not(.autour) li:last-child:nth-child(odd) {
   grid-column: auto;
@@ -756,13 +803,18 @@ html[data-serre='fort'] {
   align-content: center;
 }
 .table[data-forme='couche'][data-remplit] .notes {
-  grid-template-columns: repeat(11, 1fr);
+  grid-template-columns: repeat(11, minmax(44px, 1fr));
+  gap: 0.15rem;
 }
 .table[data-forme='couche'][data-remplit] .gens {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 /* ─── À l'ordinateur ─── */
+.dossiers.autour[data-cols='2'] .onglet {
+  padding-inline: 0.45rem 0.6rem !important;
+  font-size: 1.1rem !important;
+}
 .table:has(.autour > li:nth-child(5)) .sonnette {
   display: none !important;
 }
@@ -888,20 +940,30 @@ html[data-serre='fort'] {
   font-size: 1.95rem;
 }
 .table[data-forme='table'] .comparaison .formulaire {
-  padding-block: 0.7rem 1rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 11.5rem;
+  padding-block: 0.8rem 1.2rem;
+}
+.table[data-forme='table'] .comparaison .formulaire > .question {
+  margin-block: auto;
 }
 .table[data-forme='table'] .comparaison .formulaire > header {
   margin-bottom: 0.6rem;
 }
 .table[data-forme='table'] .comparaison .question {
-  font-size: 1.75rem;
+  font-size: 2.25rem;
 }
-.table[data-forme='table'] .comparaison .question:is([data-taille='l'], [data-taille='xl']) {
-  font-size: 1.45rem;
+.table[data-forme='table'] .comparaison .question[data-taille='l'] {
+  font-size: 1.95rem;
+}
+.table[data-forme='table'] .comparaison .question[data-taille='xl'] {
+  font-size: 1.65rem;
 }
 .table[data-forme='table'] .comparaison .verdict {
-  right: 3rem;
-  font-size: 1.7rem;
+  top: -0.9rem;
+  right: 2.6rem;
+  font-size: 2.1rem;
 }
 .table[data-forme='table'] .ligne-reponse {
   margin-top: 1.4rem;
@@ -977,7 +1039,7 @@ html[data-serre] .table[data-forme='table'][data-remplit] {
   padding-block: 3.4rem;
 }
 .table[data-forme='table'] .verso-tampon {
-  font-size: 2.6rem;
+  font-size: 1.95rem;
 }
 .table[data-forme='table'] .verso p {
   font-size: 1.35rem;
@@ -992,7 +1054,7 @@ html[data-serre] .table[data-forme='table'][data-remplit] {
   padding: 0 2.2rem 3rem;
 }
 .table[data-forme='table'] .mains .bouton.ticket {
-  width: min(100%, 27rem);
+  width: 100%;
   min-height: 3.9rem;
   font-size: 1.45rem;
 }
@@ -1040,21 +1102,15 @@ html[data-serre] .table[data-forme='table'][data-remplit] {
   padding: 0.6rem;
 }
 .table[data-forme='table'] .fiche > .ecrit {
-  padding-inline: 0.8rem;
-  font-size: clamp(1.4rem, 23cqh, 2.6rem);
-}
-.table[data-forme='table'] .fiche[data-court] > .ecrit {
-  font-size: clamp(1.4rem, min(36cqh, 22cqw), 4.4rem);
-}
-.table[data-forme='table'] .fiche[data-long] > .ecrit {
-  font-size: clamp(1.15rem, 16cqh, 1.9rem);
+  --marge: 1.1rem;
+  --perdu: 3.3rem;
+  --plafond: 4.2rem;
 }
 .table[data-forme='table'] .fiche .depose {
   font-size: 1.6rem;
 }
 .table[data-forme='table'] .tampons .rond {
-  width: 2.8rem;
-  height: 2.8rem;
+  --d: 2.8rem;
 }
 .table[data-forme='table'] .tampons .signe {
   width: 1.7rem;
@@ -1062,9 +1118,6 @@ html[data-serre] .table[data-forme='table'][data-remplit] {
 }
 .table[data-forme='table'] .tampons b {
   font-size: 1.5rem;
-}
-.table[data-forme='table'] .tampons[data-n='serre'] .rond {
-  margin-left: -1.6rem;
 }
 .table[data-forme='table'] .gain {
   font-size: 1.8rem;

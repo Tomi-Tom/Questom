@@ -93,7 +93,7 @@ export async function appareil(b, t, { options = null, depart = '', calme = fals
 const MOTS = ['une vieille chaussette', 'dormir', 'le chat du voisin', 'des pâtes', 'mon téléphone, évidemment', 'rien du tout', 'un parapluie cassé et trois biscuits mous', 'ma sœur', 'le dimanche', 'beaucoup trop de café', 'un hamster', 'la télécommande'];
 let depose = 0;
 /** Remplit le formulaire ouvert, comme un vrai joueur. Rend la question lue et la réponse donnée. */
-export async function repondre(p, { vue = null, nom = '', clavier = false } = {}) {
+export async function repondre(p, { vue = null, nom = '', clavier = false, partage = true } = {}) {
   await p.waitForSelector('.a-remplir .question');
   const question = (await p.locator('.a-remplir .question').innerText()).trim();
   const forme = await p.evaluate(() => (document.querySelector('.a-remplir .notes') ? 'note' : document.querySelector('.a-remplir .gens') ? 'personne' : document.querySelector('.a-remplir .nombre') ? 'nombre' : 'texte'));
@@ -102,7 +102,9 @@ export async function repondre(p, { vue = null, nom = '', clavier = false } = {}
   if (forme === 'texte' || forme === 'nombre') {
     reponse = forme === 'texte' ? MOTS[depose % MOTS.length] : String([3, 12, 45, 200, 7, 1500][depose % 6]);
     const champ = p.locator('.ligne-reponse input');
-    ko(await champ.evaluate((e) => e === document.activeElement), `${nom} : le champ est prêt, sans le toucher`);
+    // En ligne sur téléphone, le clavier ne s'ouvre qu'au doigt : c'est le téléphone qui l'impose.
+    if (partage || !p.doigt) ko(await champ.evaluate((e) => e === document.activeElement), `${nom} : le champ est prêt, sans le toucher`);
+    else await p.tape(champ);
     if (vue) await vue(`remplir-${forme}`, { contraste: true });
     await champ.pressSequentially(reponse, { delay: 4 });
     if (p.doigt) await auDessusDuClavier(p, vue, forme);
@@ -206,6 +208,9 @@ export const mesure = (p) => p.evaluate(() => {
     if (doigt && (b.width < 43.5 || b.height < 43.5)) r.cible.push(`${nom(e)} ${Math.round(b.width)}x${Math.round(b.height)}`);
     if (b.left < -1 || b.right > W + 1) r.dehors.push(nom(e));
     if (fixe?.contains(e) && (b.top < -1 || b.bottom > H + 1)) r.dehors.push(`${nom(e)} (${Math.round(b.bottom)} sur ${H})`);
+    // Sorti de la zone qui défile : on ne le voit pas, on ne le juge pas.
+    const z0 = e.closest('.reglages')?.getBoundingClientRect();
+    if (z0 && matchMedia('(min-width: 1000px)').matches && (b.top < z0.top || b.bottom > z0.bottom)) continue;
     const x = b.left + b.width / 2, y = b.top + b.height / 2;
     if (x > 0 && x < W && y > 0 && y < H) { const q = document.elementFromPoint(x, y); if (q && !z.contains(q) && !q.contains(z) && !q.closest('.depart') && !e.closest('.feuillet-corps')) r.couvert.push(`${nom(e)} < ${nom(q)}`); }
   }
@@ -249,7 +254,10 @@ export function album(p, prefixe) {
     await p.screenshot({ path: x });
     f.push(x);
     const l = Object.entries(await mesure(p)).filter(([, v]) => v.length).map(([k, v]) => `${k} : ${[...new Set(v)].join(' | ')}`);
-    if (contraste) for (const o of await lisible(p)) if (o.k < 4.45 && !o.inactif && !(o.t === 'Questom')) l.push(`pâle : ${o.t} ${o.k}`);
+    // Ce qu'un tampon recouvre exprès ne se juge pas.
+    const dessus = await p.evaluate(() => [...document.querySelectorAll('.tampons .rond,.suspect,.gain,.verdict')].map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; }));
+    const couvert = ([x, y, w, h]) => dessus.some(([a, b, c, d]) => x < c && a < x + w && y < d && b < y + h);
+    if (contraste) for (const o of await lisible(p)) if (o.k < 4.45 && !o.inactif && o.t !== 'Questom' && !couvert(o.b)) l.push(`pâle : ${o.t} ${o.k}`);
     ko(l.length === 0, `${prefixe} ${n}${l.map((y) => '\n    ' + y).join('')}`);
   };
   vue.fichiers = f;
